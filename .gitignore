@@ -1,0 +1,7 @@
+**/__pycache__/
+/ssh_key/
+/*venv/
+
+.env
+*.env
+!.env.template
