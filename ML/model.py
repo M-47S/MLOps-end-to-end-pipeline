@@ -20,13 +20,13 @@ def make_pipeline() -> Pipeline:
     
     RIDGE = Ridge(
         alpha=1.0,
-            fit_intercept=True,
-            copy_X=True,
-            max_iter=None,
-            positive=False,
-            random_state=None,
-            solver="auto",
-            tol=1e-4,
+        fit_intercept=True,
+        copy_X=True,
+        max_iter=None,
+        positive=False,
+        random_state=None,
+        solver="auto",
+        tol=1e-4,
     )
     
     pipeline = Pipeline([
