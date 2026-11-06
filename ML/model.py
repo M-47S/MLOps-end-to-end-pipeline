@@ -37,14 +37,15 @@ def make_pipeline() -> Pipeline:
     
     return pipeline
 
-model = make_pipeline()
-
 if __name__ == "__main__":
+    model = make_pipeline()
+    
     print("=======Запущен model.py=======")
     X = ["password", "pr@ga", "m1lky", "w@ye4"]
     y = [0.3, 0.6, 0.5, 0.8]
+    
     model.fit(X, y)
-
+    
     hold_out = ["w@ye", "w@ye4"]
     result = model.predict(hold_out)
 
