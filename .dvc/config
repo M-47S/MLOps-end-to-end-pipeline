@@ -1,0 +1,6 @@
+[core]
+    remote = yandex-s3
+['remote "yandex-s3"']
+    url = s3://dvc-mlops-final-bucket
+    endpointurl = https://storage.yandexcloud.net
+    region = ru-central1
