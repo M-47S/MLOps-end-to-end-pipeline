@@ -101,7 +101,7 @@ def train(data: pd.DataFrame, model: BaseEstimator, experiment_id: Optional[str]
         
 
 def main():
-    data_path = sys.argv[1] if len(sys.argv) > 1 else None
+    data_path = sys.argv[1] if len(sys.argv) > 1 else "data/prepared.parquet"
     expr_name = os.getenv("MLFLOW_EXPERIMENT_NAME", "default_experiment")
     registry_name = os.getenv("MLFLOW_REGISTRY_NAME", "default_registry")
     model_alias = sys.argv[2] if len(sys.argv) > 2 else "prod"
