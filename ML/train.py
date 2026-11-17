@@ -15,8 +15,6 @@ from .registry import init_mlflow, init_experiment, register_model, log_pipeline
 from .model import make_pipeline
 from .structs import MLFLOW_CONFIG
 
-load_dotenv()
-
 SEED: int = int(os.getenv("RANDOM_SEED", 47))
 
 np.random.seed(SEED)
@@ -121,6 +119,9 @@ def main():
     
     
 if __name__ == "__main__":
+    epath = Path(__file__).resolve().parent.parent / ".env"
+    if epath.exists():
+        load_dotenv(str(epath.resolve()))
     
     config = MLFLOW_CONFIG(
         os.getenv("MLFLOW_TRACKING_URI", None),

@@ -1,11 +1,15 @@
 import httpx
-import hashlib
-from urllib.parse import urlparse
 import pandas as pd
 from typing import Union, Tuple
 from pathlib import Path
-import sys
 import io
+from argparse import ArgumentParser
+
+#Объявление аргументов
+parser = ArgumentParser(description=f"Аргументы для {Path(__file__).name}")
+parser.add_argument(
+    "--url", type=str, 
+    required=True, help="Обязательный параметр, который содержит в себе эндпоинт, возвращающий данные(.parquet)")
 
 # Фиксированные пути для DVC
 BASE_DIR = Path(__file__).resolve().parent.parent / "data"  
@@ -51,13 +55,13 @@ def _prepare_and_unload_data(target_col: str = "target"):
     print(f"Prepared data saved to {PREPARED_PATH}")
 
 if __name__ == "__main__":
-    url = sys.argv[1] if len(sys.argv) > 1 else None
+    url = parser.parse_args().url
     
     if url is None:
         raise ValueError("The “URL” must be passed!")
     
-    raw_fpath = _get_raw_data_from_url(url)
+    _get_raw_data_from_url(url)
     
-    actual_fpath = _prepare_and_unload_data(raw_fpath)
+    _prepare_and_unload_data()
     
     print(f"Data from “{url}” were prepared and saved!")
