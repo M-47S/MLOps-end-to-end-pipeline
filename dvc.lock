@@ -1,0 +1,32 @@
+schema: '2.0'
+stages:
+  prepare_data:
+    cmd: python -m ML.data --url http://localhost:8000/data
+    deps:
+    - path: ML/data.py
+      hash: md5
+      md5: 798a983ae5b3f833317c5c450e59cefa
+      size: 2190
+    params:
+      params.yaml:
+        data.url: http://localhost:8000/data
+    outs:
+    - path: data/prepared.parquet
+      hash: md5
+      md5: 08a494f69c825faa9d878720f6a81727
+      size: 1876
+    - path: data/raw.parquet
+      hash: md5
+      md5: 1a9c4da764cfc8b06ab402b27793448c
+      size: 1880
+  train_model:
+    cmd: python -m ML.train
+    deps:
+    - path: ML/train.py
+      hash: md5
+      md5: 0dfd0590e44df464f0bf1e76340eabc6
+      size: 3997
+    - path: data/prepared.parquet
+      hash: md5
+      md5: 08a494f69c825faa9d878720f6a81727
+      size: 1876

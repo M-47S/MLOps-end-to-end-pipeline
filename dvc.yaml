@@ -1,0 +1,18 @@
+stages:
+  prepare_data:
+    cmd: python -m ML.data --url ${data.url}
+    deps:
+      - ML/data.py
+    params:
+      - data.url
+    outs:
+      - data/raw.parquet
+      - data/prepared.parquet
+  
+  train_model:
+    cmd: python -m ML.train
+    deps:
+      - ML/train.py
+      - data/prepared.parquet
+      
+
