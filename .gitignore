@@ -6,3 +6,4 @@
 *.env
 !.env.template
 /data
+*/Workspaces/

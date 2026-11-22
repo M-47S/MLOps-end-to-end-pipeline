@@ -13,12 +13,12 @@ stages:
     outs:
     - path: data/prepared.parquet
       hash: md5
-      md5: 08a494f69c825faa9d878720f6a81727
-      size: 1876
+      md5: ec13c4d6ab8dcb3d454f1f5e65a4bead
+      size: 12291
     - path: data/raw.parquet
       hash: md5
-      md5: 1a9c4da764cfc8b06ab402b27793448c
-      size: 1880
+      md5: b5f0432e5daeba28f408a53106a5fa06
+      size: 12295
   train_model:
     cmd: python -m ML.train
     deps:
@@ -28,5 +28,5 @@ stages:
       size: 3997
     - path: data/prepared.parquet
       hash: md5
-      md5: 08a494f69c825faa9d878720f6a81727
-      size: 1876
+      md5: ec13c4d6ab8dcb3d454f1f5e65a4bead
+      size: 12291
