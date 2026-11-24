@@ -9,8 +9,8 @@ from typing import Union
 from datetime import datetime
 
 
-REPORT_QUALITY = Report([DataSummaryPreset()], tags=["quality"])
-REPORT_DRIFT = Report([DataDriftPreset()], tags=["drift"])
+REPORT_QUALITY = Report([DataSummaryPreset()], tags=["quality"], include_tests=True)
+REPORT_DRIFT = Report([DataDriftPreset()], tags=["drift"], include_tests=True)
 GOLDEN_SET = load_data(GOLDEN_DATASET)
 
 

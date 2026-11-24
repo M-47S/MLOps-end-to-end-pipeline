@@ -1,6 +1,15 @@
-from evidently.sdk.models import DashboardPanelPlot
-from evidently.sdk.models import PanelMetric
+from evidently.sdk.models import DashboardPanelPlot, PanelMetric
 from evidently.ui.workspace import Project, ProjectID
+from evidently.legacy.ui.dashboards import (
+    DashboardPanelTestSuite,
+    DashboardPanelTestSuiteCounter,
+    ReportFilter,
+    TestSuitePanelType,
+    CounterAgg,
+)
+
+from evidently.legacy.tests.base_test import TestStatus
+from evidently.legacy.renderers.html_widgets import WidgetSize
 
 from typing import Union, Dict, List
 
@@ -58,6 +67,44 @@ def _get_panels() -> List[Dict[str, DashboardPanelPlot]]:
         plot_params={"plot_type": "line"}
         )
 
+
+    # TestPanel: Dict[str, Union[DashboardPanelTestSuite, DashboardPanelTestSuiteCounter]] = {}
+    
+    # TestPanel["QualityTests"] = DashboardPanelTestSuite(
+    #     title="Тесты по Quality",
+    #     filter=ReportFilter(
+    #         metadata_values = {},
+    #         tag_values=["quality"], 
+    #         include_test_suites=True
+    #     ),
+    #     panel_type=TestSuitePanelType.DETAILED,
+    #     size=WidgetSize.FULL,
+    # )
+    
+    # TestPanel["DriftTests"] = DashboardPanelTestSuite(
+    #     title="Тесты по Drift",
+    #     filter=ReportFilter(
+    #         metadata_values = {},
+    #         tag_values=["drift"], 
+    #         include_test_suites=True
+    #     ),
+    #     panel_type=TestSuitePanelType.DETAILED,
+    #     size=WidgetSize.FULL,
+    # )
+    
+    # TestPanel["AggTests"] = DashboardPanelTestSuiteCounter(
+    #     title="Проваленные тесты (Последний запуск)",
+    #     filter=ReportFilter(
+    #         metadata_values = {},
+    #         tag_values=["quality", "drift"], 
+    #         include_test_suites=True
+    #     ),
+    #     statuses=[TestStatus.FAIL],
+    #     agg=CounterAgg.LAST,
+    #     size=WidgetSize.HALF
+    # )
+        
+        
     return [QualityPanel, DriftPanel]
 
 def run_dash(

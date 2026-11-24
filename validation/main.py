@@ -5,6 +5,8 @@ from .helpers import load_data, init_project, GOLDEN_DATASET
 from .reports import run_quality, run_drift
 from .dashboards import run_dash
 
+from .tests import check_test
+
 import warnings
 warnings.filterwarnings("ignore", category=RuntimeWarning, module="scipy.stats")
 
@@ -45,6 +47,9 @@ if __name__ == "__main__":
    
     ws.add_run(project.id, quality)
     ws.add_run(project.id, drift)
+
+    print(f"Quality: {check_test(quality)}")
+    print(f"Drift: {check_test(drift)}")
     
     run_dash(project, "Model Inference")
     
