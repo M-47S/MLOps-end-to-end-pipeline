@@ -89,17 +89,25 @@ def update_alias(registry_name: str, alias: STAGE, version: Union[str, int]):
 def _log_sklearn_model_via_artifacts(model: BaseEstimator, run_id: str) -> None:
     """
     Обходной путь для серверов MLflow, не поддерживающих API /logged-models.
-    Сохраняет модель как обычный артефакт, чтобы create_model_version мог
-    использовать source='runs:/<run_id>/model'.
+    Сохраняет модель как обычный артефакт, обходя баги Windows с путями.
     """
     with tempfile.TemporaryDirectory() as tmpdir:
         local_model_path = Path(tmpdir) / "model"
-        # save_model не обращается к серверу, только пишет файлы на диск
+        # Сохраняем модель локально
         mlflow.sklearn.save_model(model, str(local_model_path))
 
-        # log_artifact загружает директорию в артефакты run'а
         with mlflow.start_run(run_id=run_id):
-            mlflow.log_artifact(str(local_model_path), artifact_path="model")
+            # Итерируемся по всем файлам (MLmodel, conda.yaml, model.pkl и т.д.)
+            for file_path in local_model_path.rglob("*"):
+                if file_path.is_file():
+                    # Вычисляем относительный путь файла от корня папки
+                    rel_path = file_path.relative_to(local_model_path)
+                    
+                    # Формируем путь внутри артефактов, используя .as_posix() для замены '\' на '/'
+                    artifact_dir = (Path("model") / rel_path.parent).as_posix()
+                    
+                    # Загружаем каждый файл по отдельности
+                    mlflow.log_artifact(str(file_path), artifact_path=artifact_dir)
 
 
 def register_is_exists(registry_name: str) -> bool:
