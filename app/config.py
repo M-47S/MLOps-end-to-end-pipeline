@@ -1,6 +1,12 @@
 from dataclasses import dataclass
 from os import getenv
 from typing import Dict
+from dotenv import load_dotenv
+from pathlib import Path
+
+env_file = Path(__file__).parent.parent / ".env"
+if env_file.exists():
+    load_dotenv(str(env_file))
 
 MLFLOW_CONFIG: Dict = {
     "TRACKING_URI": getenv("MLFLOW_TRACKING_URI", None),

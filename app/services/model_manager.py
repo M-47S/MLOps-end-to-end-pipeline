@@ -35,11 +35,8 @@ class ModelManager:
         
         if current_version and current_version != self._version:
             with self._lock:
-                print(f"""
-                      Найдена новая версия модели: {current_version}.
-                      Загрузка...
-                      """)
-                self.model = mlflow.pyfunc.load_model(model_uri=model_uri)
+                print(f"Найдена новая версия модели: {current_version}.\nЗагрузка...")
+                self.model = mlflow.sklearn.load_model(model_uri=model_uri)
                 self._version = current_version
                 print("Модель обновлена!")
     
