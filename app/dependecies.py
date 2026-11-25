@@ -1,22 +1,9 @@
-from .services.model_manager import ModelManager
+from fastapi import Request
+
 from .config import MLFLOW_CONFIG
+from .schemas import ModelLike
 
-MANAGER: ModelManager | None
 
-def get_model_manager() -> ModelManager:
-    model_name = MLFLOW_CONFIG["REGISTRY_NAME"]
-    alias = "prod"
-    
-    global MANAGER
-    
-    if MANAGER is None:
-        MANAGER = ModelManager(
-            model_name=model_name,
-            alias=alias,
-            config=MLFLOW_CONFIG
-        )
-        
-        MANAGER.ensure_model_is_fresh()
-    
-    return MANAGER
+def get_model(request: Request) -> ModelLike:
+    return request.app.state.model
 
