@@ -17,3 +17,10 @@ MLFLOW_CONFIG: Dict = {
     "SECRET_ACCESS_KEY": getenv("AWS_SECRET_ACCESS_KEY", None),
     "S3_ENDPOINT_URL": getenv("MLFLOW_S3_ENDPOINT_URL", None)
 } 
+
+GITLAB_CONFIG: Dict = {
+    "URL": getenv("GITLAB_URL", None),
+    "TOKEN": getenv("GITLAB_TOKEN", None),
+    "PROJECT": getenv("GITLAB_PROJECT_ID", None),
+    "TRIGGER": getenv("GITLAB_TRIGGER_TOKEN", None),
+}

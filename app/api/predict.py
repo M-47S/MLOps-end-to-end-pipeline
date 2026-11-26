@@ -17,7 +17,7 @@ ROUTER = APIRouter(
 
 @ROUTER.post("/", response_model=PredictResponse)
 def predict(
-    request: PredictRequest, 
+    request: Annotated[PredictRequest, Body()], 
     model: ModelLike = Depends(get_model)
 ) -> PredictResponse:
     passwords: List[str] = request.Password

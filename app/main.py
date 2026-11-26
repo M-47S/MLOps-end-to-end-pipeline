@@ -2,26 +2,41 @@ from fastapi import FastAPI
 
 from contextlib import asynccontextmanager
 from typing import List
+import logging
 
-from .api import predict
+from .api import predict, trigger
 from .services.model_manager import ModelManager
-from .config import MLFLOW_CONFIG
+from .services.trigger_pipeline import TriggerPipeline
+from .config import MLFLOW_CONFIG, GITLAB_CONFIG 
+
+logger = logging.getLogger(__file__) 
 
 asynccontextmanager
 async def lifespan(app: FastAPI):
     # === STARTUP ===
-    print("App is starting")
+    logger.info("App is starting")
     
-    print("[1]^ Model loading begins...")
+    
+    logger.info("[1]^ Model loading begins...")
     app.state.model = ModelManager(
         model_name=MLFLOW_CONFIG["REGISTRY_NAME"],
         alias="prod",
         config=MLFLOW_CONFIG
     )
     app.state.model.ensure_model_is_fresh()
-    print("[1]* The model is loaded!")
+    logger.info("[1]* The model is loaded!")
+    
+    
+    logger.info("[2]^ Create trigger pipeline...")
+    app.state.trigger = TriggerPipeline(
+        config=GITLAB_CONFIG,
+        logger=logger
+    )
+    
+    logger.info("[2]* Trigger pipeline is ready!")
     
     yield
 
 ml_app: FastAPI = FastAPI(lifespan=lifespan)
 ml_app.include_router(predict.ROUTER)
+ml_app.include_router(trigger.ROUTER)
