@@ -11,7 +11,7 @@ from .config import MLFLOW_CONFIG, GITLAB_CONFIG
 
 logger = logging.getLogger(__file__) 
 
-asynccontextmanager
+@asynccontextmanager
 async def lifespan(app: FastAPI):
     # === STARTUP ===
     logger.info("App is starting")
@@ -23,17 +23,21 @@ async def lifespan(app: FastAPI):
         alias="prod",
         config=MLFLOW_CONFIG
     )
-    app.state.model.ensure_model_is_fresh()
+    
+    app.state.model.load_initial_model()
     logger.info("[1]* The model is loaded!")
     
+    logger.info("[2]^ Prepare Daemon...")
+    app.state.model.start_background_polling()
+    logger.info("[2]^ Daemon is ready")
     
-    logger.info("[2]^ Create trigger pipeline...")
+    logger.info("[3]^ Create trigger pipeline...")
     app.state.trigger = TriggerPipeline(
         config=GITLAB_CONFIG,
         logger=logger
     )
     
-    logger.info("[2]* Trigger pipeline is ready!")
+    logger.info("[3]* Trigger pipeline is ready!")
     
     yield
 

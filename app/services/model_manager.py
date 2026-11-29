@@ -15,21 +15,48 @@ class ModelManager:
         self.alias = alias
         self.model: ModelLike | None = None
         self._version: str | None = None
-        self._client: MlflowClient = self.get_mlflow_client(config=config)
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()  # Блокировка для потокобезопасности
+        self._client = self.get_mlflow_client(config=config)
+        self._stop_event = threading.Event()        
         
     def _get_current_version(self) -> str:
-        model_version = self._client.get_model_version_by_alias(
-            name = self.model_name,
-            alias = self.alias
-            )
-        
-        version = model_version.version
+        try:
+            model_version = self._client.get_model_version_by_alias(
+                name = self.model_name,
+                alias = self.alias
+                )
+            
+            version = model_version.version
+        except Exception:
+            return None
         
         return version
     
-    def ensure_model_is_fresh(self):
-        """Проверяет на наличие новой модели и перезагружает модель"""
+    def _poll_mlflow(self, interval: int = 30):
+        """Фоновый поток, который проверяет MLflow."""
+        while not self._stop_event.is_set():
+            try:
+                current_version = self._get_current_version()
+                if current_version and current_version != self._version:
+                    print(f"Фон: обнаружена новая версия {current_version}. Скачиваем...")
+                    # Скачивание идет в фоне! /predict не блокируется.
+                    model_uri = f"models:/{self.model_name}@{self.alias}"
+                    new_model = mlflow.pyfunc.load_model(model_uri=model_uri)
+                    
+                    # Атомарная замена (под защитой Lock)
+                    with self._lock:
+                        self.model = new_model
+                        self._version = current_version
+                    print("Фон: модель успешно обновлена в памяти!")
+            except Exception as e:
+                print(f"Ошибка фонового обновления: {e}")
+            
+            # Ждем 30 секунд (или пока не придет сигнал остановки)
+            self._stop_event.wait(interval)
+
+    def load_initial_model(self):
+        """Синхронно загружает первую модель перед запуском сервера."""
+        
         current_version = self._get_current_version()
         model_uri = f"models:/{self.model_name}@{self.alias}"
         
@@ -39,10 +66,18 @@ class ModelManager:
                 self.model = mlflow.sklearn.load_model(model_uri=model_uri)
                 self._version = current_version
                 print("Модель обновлена!")
+
+    def start_background_polling(self):
+        """Запускается при старте FastAPI"""
+        thread = threading.Thread(target=self._poll_mlflow, daemon=True)
+        thread.start()
     
     def predict(self, data: List[Any]) -> List[Any]:
-        if self.model is None:
-            self.ensure_model_is_fresh()
+        with self._lock:
+            current_model = self.model 
+
+        if current_model is None:
+            raise RuntimeError("Модель еще не загружена!")
             
         result = self.model.predict(data).tolist()
         
