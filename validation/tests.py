@@ -1,16 +1,17 @@
-from evidently.ui.workspace import Project, Snapshot
-from evidently.legacy.tests.base_test import TestStatus
+from typing import List, Dict
+from evidently import Report
 
-from typing import Dict, List
 
-def check_test(snapshot: Snapshot) -> bool:
-    snap_dict = snapshot.dict()
-    tests: List[Dict] = snap_dict.get("tests", {})
-    
+def check_report(report: Report) -> bool:
+    """
+    Проверяет, все ли тесты в отчёте прошли успешно.
+    Возвращает True, если все тесты имеют статус SUCCESS (или тестов нет).
+    """
+    report_dict = report.dict()
+    tests: List[Dict] = report_dict.get("tests", [])
+
     for test in tests:
         status = test.get("status")
-        
-        if status == TestStatus.FAIL:
+        if status != "SUCCESS":
             return False
-        
     return True
