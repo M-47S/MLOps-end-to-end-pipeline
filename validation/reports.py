@@ -1,14 +1,20 @@
-from datetime import datetime
 from typing import Union
 import pandas as pd
 from evidently import Report, Dataset
 from evidently.presets import DataSummaryPreset, DataDriftPreset
+from evidently.metrics import (
+    DatasetMissingValueCount,
+    DuplicatedRowCount,
+    ColumnCount,
+    DatasetCorrelations,
+)
+from evidently.tests import lt, eq, gt
 
 from .helpers import _get_definition
 
 
 def _ensure_dataset(data: Union[pd.DataFrame, Dataset]) -> Dataset:
-    """Приводит входные данные к Evidently Dataset."""
+    """Приводит входные данные к формату Evidently Dataset."""
     if isinstance(data, Dataset):
         return data
     if isinstance(data, pd.DataFrame):
@@ -18,9 +24,17 @@ def _ensure_dataset(data: Union[pd.DataFrame, Dataset]) -> Dataset:
 
 
 def run_quality(current_data: Union[pd.DataFrame, Dataset]) -> Report:
-    """Запускает проверку качества данных (Data Summary + тесты)."""
+    """Проверка качества данных (пропуски, дубликаты, схема)."""
     dataset = _ensure_dataset(current_data)
-    report = Report([DataSummaryPreset()], include_tests=True)
+
+    # Создаем Report с метриками и сразу навешиваем на них тесты с порогами
+    report = Report([
+        ColumnCount(tests=[eq(2)]),
+        DatasetMissingValueCount(share_tests=[lt(0.01)]),  # Менее 1% пропусков в датасете
+        DuplicatedRowCount(share_tests=[lt(0.01)]),       # Менее 1% полных дубликатов строк
+        DatasetCorrelations(),                             # Константные признаки дадут NaN в корреляции
+    ], include_tests=True)
+
     return report.run(current_data=dataset)
 
 
@@ -28,9 +42,19 @@ def run_drift(
     current_data: Union[pd.DataFrame, Dataset],
     reference_data: Union[pd.DataFrame, Dataset],
 ) -> Report:
-    """Запускает проверку дрейфа данных относительно эталона."""
+    """Проверка дрейфа данных с настроенными порогами."""
     current = _ensure_dataset(current_data)
     reference = _ensure_dataset(reference_data)
 
-    report = Report([DataDriftPreset()], include_tests=True)
+    # Настраиваем DataDriftPreset:
+    # drift_share=0.3 -> триггер при дрейфе хотя бы одной из двух колонок
+    # cat_method="cramer_v" -> устойчивый тест для категориальных признаков
+    report = Report([
+        DataDriftPreset(
+            drift_share=0.3,
+            cat_method="hellinger",
+            cat_threshold=0.1,
+        )
+    ], include_tests=True)
+
     return report.run(current_data=current, reference_data=reference)

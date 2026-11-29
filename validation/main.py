@@ -6,7 +6,6 @@ from .helpers import load_data, GOLDEN_DATASET
 from .reports import run_quality, run_drift
 from .tests import check_report
 
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Валидация данных для CI/CD")
     parser.add_argument("--current_data", required=True, help="Путь к проверяемым данным (parquet)")
@@ -23,7 +22,6 @@ def main() -> int:
     if not current_path.exists():
         print(f"❌ Ошибка: файл {current_path} не найден", file=sys.stderr)
         return 1
-
     if not reference_path.exists():
         print(f"❌ Ошибка: файл {reference_path} не найден", file=sys.stderr)
         return 1
@@ -46,7 +44,6 @@ def main() -> int:
     else:
         print("❌ Обнаружены проблемы с данными. Пайплайн остановлен.", file=sys.stderr)
         return 1
-
 
 if __name__ == "__main__":
     sys.exit(main())

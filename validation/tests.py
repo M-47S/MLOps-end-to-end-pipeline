@@ -1,6 +1,6 @@
 from typing import List, Dict
 from evidently import Report
-
+from evidently.legacy.tests.base_test import TestStatus
 
 def check_report(report: Report) -> bool:
     """
