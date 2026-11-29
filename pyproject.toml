@@ -3,4 +3,11 @@ pythonpath = ["."]
 testpaths = ["tests"]
 filterwarnings = [
     "ignore:The ``noload`` loader strategy is deprecated:sqlalchemy.exc.SADeprecationWarning",
+        
+    # numpy.core внутри evidently.legacy (их техдолг при работе с NumPy 2.x)
+    "ignore:numpy.core is deprecated:DeprecationWarning",
+    
+    # устаревшие Dependency/DependencyKwarg внутри litestar, который тянет evidently
+    "ignore:Call to deprecated function 'Dependency':DeprecationWarning",
+    "ignore:Use of deprecated class 'DependencyKwarg':DeprecationWarning",
 ]
