@@ -100,7 +100,7 @@ def train(data: pd.DataFrame, model: BaseEstimator, experiment_id: Optional[str]
         
 
 def main():
-    parser = argparse.ArgumentParser(description="Валидация данных для CI/CD")
+    parser = argparse.ArgumentParser(description="Обучения ML-модели")
     parser.add_argument("--data", required=True, help="Путь к данным для обучения")
     parser.add_argument("--alias", required=False, help="Алиас, который будет присвоен модели")
     parser.add_argument("--message", required=False, help="Сообщение-описание, которое будет отправлено в description для обученной модели")
