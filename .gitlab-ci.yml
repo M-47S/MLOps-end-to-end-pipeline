@@ -1,0 +1,144 @@
+.python:
+  image: python:3.13-slim
+  before_script:
+    - mkdir -p data
+    - chmod 755 ./env_dvc.sh
+    - pip install --upgrade pip
+    - pip install -r requirements.txt
+    - git config --global --add safe.directory $CI_PROJECT_DIR
+    - source ./env_dvc.sh
+
+
+stages:
+  - check
+  - test
+  - eval
+  - train
+  - build
+  - deploy
+
+
+variables:
+  DATA_URL: "None"
+  DATA_DIR: ./data
+
+
+linting:
+  stage: check
+  extends: .python
+  script:
+    - ruff check .
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "trigger"
+
+formatter:
+  stage: check
+  extends: .python
+  script:
+    - ruff format --check .
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "trigger"
+
+
+unit:
+  stage: test
+  extends: .python
+  script:
+    - python -m pytest -v ./tests/unit
+  rules:
+  - if: $CI_PIPELINE_SOURCE != "trigger"
+
+integration:
+  stage: test
+  extends: .python
+  script:
+    - python -m pytest -v ./tests/integration
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: on_success
+
+
+load_data:
+  stage: eval
+  extends: .python
+  variables:
+    DATA_PATH: $DATA_DIR/prepared.parquet
+    DVC_DATA_PATH: $DATA_DIR/prepared.parquet.dvc
+  script:
+    # 1. Скачиваем данные
+    - python -m ML.data --url $DATA_URL
+    # 2. Фиксируем и отслеживаем данные
+    - dvc add $DATA_PATH
+    - dvc push
+    # 3. Сохраняем пути до данных - для следующей джобы 
+    - echo "DATA_PATH=$DATA_PATH" > ./load.env
+    - echo "DVC_DATA_PATH=$DVC_DATA_PATH" >> ./load.env
+  artifacts:
+    name: "data-for-training-$CI_PIPELINE_ID"
+    paths:
+      - $DVC_DATA_PATH
+    reports:
+      dotenv: ./load.env
+    expire_in: 30 min
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
+      when: on_success
+
+check_data:
+  stage: eval
+  extends: .python
+  variables:
+    REFERENCE_DATA: $DATA_DIR/golden_dataset.parquet
+  needs:
+    - job: load_data
+      artifacts: true
+  script:
+    - dvc pull "$REFERENCE_DATA.dvc"
+    - dvc pull "$DVC_DATA_PATH"
+    - python -m validation.main --current_data "$DATA_PATH" --reference_data "$REFERENCE_DATA"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
+      when: on_success
+
+
+training:
+  stage: train
+  extends: .python
+  variables:
+    MESSAGE: "from CI/CD pipeline - $CI_PIPELINE_ID"
+  needs:
+    - job: load_data
+      artifacts: true
+    - job: check_data
+      artifacts: false
+  script:
+    - dvc pull "$DVC_DATA_PATH"
+    - python -m ML.train --data "$DATA_PATH" --alias "prod" --message "$MESSAGE"
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
+      when: on_success
+
+
+# building:
+#   stage: build
+#   image: .
+#   script: .
+#   rules:
+#     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#       when: manual
+#     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+#       when: on_success
+
+
+# deploying:
+#   stage: deploy
+#   needs: 
+#     # Допуск к деплою только после сборки образа
+#     - job: building
+#       artifacts: false
+#   rules:
+#     # Запуск при коммите в main
+#     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#       when: manual
+#     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+#       when: on_success
