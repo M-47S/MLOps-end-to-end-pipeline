@@ -5,28 +5,29 @@ stages:
     deps:
     - path: ML/data.py
       hash: md5
-      md5: 798a983ae5b3f833317c5c450e59cefa
-      size: 2190
+      md5: cc152c41a970f3f3e025211f6540c9bb
+      size: 2247
     params:
       params.yaml:
         data.url: http://localhost:8000/data
     outs:
     - path: data/prepared.parquet
       hash: md5
-      md5: ec13c4d6ab8dcb3d454f1f5e65a4bead
-      size: 12291
+      md5: 0fd981e5db0172cee19c22f5846db683
+      size: 1880
     - path: data/raw.parquet
       hash: md5
-      md5: b5f0432e5daeba28f408a53106a5fa06
-      size: 12295
+      md5: 7a065eb29e71f3738399581f1d04cd4f
+      size: 1884
   train_model:
-    cmd: python -m ML.train
+    cmd: python -m ML.train --data data/prepared.parquet --message "from dvc 
+      pipeline"
     deps:
     - path: ML/train.py
       hash: md5
-      md5: 0dfd0590e44df464f0bf1e76340eabc6
-      size: 3997
+      md5: 8348bb26840ab7f0fa1184b3b19ed422
+      size: 4597
     - path: data/prepared.parquet
       hash: md5
-      md5: ec13c4d6ab8dcb3d454f1f5e65a4bead
-      size: 12291
+      md5: 0fd981e5db0172cee19c22f5846db683
+      size: 1880

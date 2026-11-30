@@ -8,6 +8,7 @@ import numpy as np
 import os, sys
 from dotenv import load_dotenv
 from pathlib import Path
+import argparse
 
 from typing import Tuple, List, Optional
 
@@ -99,10 +100,18 @@ def train(data: pd.DataFrame, model: BaseEstimator, experiment_id: Optional[str]
         
 
 def main():
-    data_path = sys.argv[1] if len(sys.argv) > 1 else "data/prepared.parquet"
+    parser = argparse.ArgumentParser(description="Валидация данных для CI/CD")
+    parser.add_argument("--data", required=True, help="Путь к данным для обучения")
+    parser.add_argument("--alias", required=False, help="Алиас, который будет присвоен модели")
+    parser.add_argument("--message", required=False, help="Сообщение-описание, которое будет отправлено в description для обученной модели")
+    args = parser.parse_args()
+    
     expr_name = os.getenv("MLFLOW_EXPERIMENT_NAME", "default_experiment")
     registry_name = os.getenv("MLFLOW_REGISTRY_NAME", "default_registry")
-    model_alias = sys.argv[2] if len(sys.argv) > 2 else "prod"
+    
+    data_path = args.data
+    model_alias = args.alias if not args.alias is None else "prod"
+    message = args.message
     
     exp_id = init_experiment(expr_name)
     
@@ -114,7 +123,8 @@ def main():
         model=model,
         registry_name=registry_name,
         run_id=run_id,
-        alias=model_alias
+        alias=model_alias,
+        message=message
     )
     
     

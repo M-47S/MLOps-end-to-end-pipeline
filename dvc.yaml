@@ -10,7 +10,7 @@ stages:
       - data/prepared.parquet
   
   train_model:
-    cmd: python -m ML.train
+    cmd: python -m ML.train --data data/prepared.parquet --message "from dvc pipeline"
     deps:
       - ML/train.py
       - data/prepared.parquet

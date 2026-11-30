@@ -128,8 +128,8 @@ def register_model(
     model: BaseEstimator, 
     registry_name: str, 
     run_id: Optional[str] = None,
-    alias: Optional[STAGE] = None
-    ,
+    alias: Optional[STAGE] = None,
+    message: str | None = None,
 ):
     global CLIENT
     
@@ -155,7 +155,8 @@ def register_model(
     model_version = CLIENT.create_model_version(
         name=registry_name,
         source=model_uri,
-        run_id=run_id
+        run_id=run_id,
+        description=message
     )
     
     if alias is not None:
