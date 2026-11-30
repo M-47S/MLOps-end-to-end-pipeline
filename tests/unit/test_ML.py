@@ -37,7 +37,6 @@ from ml.registry import (
 from ml.structs import MLFLOW_CONFIG
 from ml.train import load_data, split_data, train
 
-
 # ---------------------------------------------------------------------------
 # Хелперы устойчивого патчинга
 # ---------------------------------------------------------------------------
@@ -76,6 +75,19 @@ def _patch_train_mlflow(monkeypatch, fake_mlflow):
         monkeypatch.setattr("mlflow.start_run", fake_mlflow.start_run)
         monkeypatch.setattr("mlflow.log_metrics", fake_mlflow.log_metrics)
         monkeypatch.setattr("mlflow.log_params", fake_mlflow.log_params)
+
+
+def _patch_attr_or_source(monkeypatch, module, name, value, source):
+    """Патчит module.name, а если атрибута нет — source (место настоящего импорта).
+
+    Нужно, чтобы тест не зависел от того, как train.py импортирует зависимости:
+    `from mlflow import start_run` создаёт атрибут на модуле,
+    а `import mlflow` — нет.
+    """
+    if hasattr(module, name):
+        monkeypatch.setattr(module, name, value)
+    else:
+        monkeypatch.setattr(source, value)
 
 
 def _merge_call_args(mock_call, positional_names):
@@ -602,15 +614,22 @@ class TestSplitData:
 
 class TestTrain:
     def test_train_returns_best_model_and_run_id(self, prepared_df, monkeypatch):
-        # Мокаем GridSearchCV: fit ничего не делает, best_estimator_ — заглушка
+        # --- GridSearchCV: fit ничего не делает, best_estimator_ — заглушка ---
         dummy_model = MagicMock()
         dummy_model.predict.side_effect = lambda X: np.zeros(len(X))
         search = MagicMock()
         search.best_estimator_ = dummy_model
         search.best_params_ = {"clf__alpha": 1.0}
         gs_cls = MagicMock(return_value=search)
+        _patch_attr_or_source(
+            monkeypatch,
+            train_mod,
+            "GridSearchCV",
+            gs_cls,
+            "sklearn.model_selection.GridSearchCV",
+        )
 
-        # Мокаем mlflow: start_run (context manager), log_metrics, log_params
+        # --- mlflow: start_run (context manager), log_metrics, log_params ---
         run = MagicMock()
         run.info.run_id = "run-42"
         cm = MagicMock()
@@ -620,26 +639,35 @@ class TestTrain:
         log_metrics_mock = MagicMock()
         fake_mlflow.log_metrics = log_metrics_mock
 
-        # Патчим устойчиво: независимо от того, как train.py импортирует
-        # GridSearchCV, mlflow и log_pipeline_params.
+        if hasattr(train_mod, "mlflow"):
+            # train.py делает `import mlflow` — подменяем весь объект
+            monkeypatch.setattr(train_mod, "mlflow", fake_mlflow)
+        else:
+            # train.py делает `from mlflow import start_run, log_metrics, log_params`
+            monkeypatch.setattr(
+                train_mod, "start_run", fake_mlflow.start_run, raising=False
+            )
+            monkeypatch.setattr(
+                train_mod, "log_metrics", fake_mlflow.log_metrics, raising=False
+            )
+            monkeypatch.setattr(
+                train_mod, "log_params", fake_mlflow.log_params, raising=False
+            )
+
+        # --- log_pipeline_params: подменяем, чтобы train не трогал реальный mlflow ---
+        log_pipeline_params_mock = MagicMock()
         _patch_attr_or_source(
-            monkeypatch, train_mod, "GridSearchCV", gs_cls,
-            "sklearn.model_selection.GridSearchCV",
-        )
-        _patch_train_mlflow(monkeypatch, fake_mlflow)
-        _patch_attr_or_source(
-            monkeypatch, train_mod, "log_pipeline_params",
-            MagicMock(name="log_pipeline_params"),
+            monkeypatch,
+            train_mod,
+            "log_pipeline_params",
+            log_pipeline_params_mock,
             "ml.registry.log_pipeline_params",
         )
-        log_pipeline_params_mock = (
-            fake_mlflow.log_pipeline_params
-            if hasattr(train_mod, "mlflow") or not hasattr(train_mod, "log_pipeline_params")
-            else train_mod.log_pipeline_params
-        )
 
+        # --- запускаем ---
         model, run_id = train(prepared_df, model=MagicMock(), experiment_id="exp-1")
 
+        # --- возвращается именно лучший estimator и run_id из start_run ---
         assert model is dummy_model
         assert run_id == "run-42"
 
@@ -663,6 +691,13 @@ class TestTrain:
         metrics = log_metrics_mock.call_args.args[0]
         assert {"mae", "rmse", "r2"} <= set(metrics)
         assert all(np.isfinite(v) for v in metrics.values())
+
+        # Параметры пайплайна залогированы с tuned-пометками
+        log_pipeline_params_mock.assert_called_once_with(
+            model=dummy_model,
+            run_id="run-42",
+            tuned_params={"clf__alpha": 1.0},
+        )
 
     def test_seed_respects_env_variable(self, monkeypatch):
         monkeypatch.setenv("RANDOM_SEED", "5")

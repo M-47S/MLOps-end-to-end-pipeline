@@ -14,11 +14,9 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 from fastapi import FastAPI
+from mlflow.exceptions import MlflowException
 from pydantic import ValidationError
 from starlette.testclient import TestClient
-
-from mlflow.exceptions import MlflowException
-
 
 config_mod = importlib.import_module("app.config")
 deps_mod = importlib.import_module("app.dependecies")
@@ -250,7 +248,6 @@ class TestModelManager:
         )
         assert mm._get_current_version() is None
 
-
     def test_load_initial_model(self, mm_and_client, monkeypatch):
         mm, client = mm_and_client
         client.get_model_version_by_alias.return_value.version = "2"
@@ -334,7 +331,6 @@ class TestModelManager:
         assert mm.model is old_model
         assert mm._version == "1"
         assert "Ошибка фонового обновления" in capsys.readouterr().out
-
 
     def test_start_background_polling_starts_daemon_thread(
         self, mm_and_client, monkeypatch
