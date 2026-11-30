@@ -12,7 +12,11 @@ parser.add_argument(
     required=True, help="Обязательный параметр, который содержит в себе эндпоинт, возвращающий данные(.parquet)")
 
 # Фиксированные пути для DVC
-BASE_DIR = Path(__file__).resolve().parent.parent / "data"  
+BASE_DIR = Path(__file__).resolve().parent.parent / "data"
+
+if not BASE_DIR.exists():
+    BASE_DIR.mkdir()  
+    
 RAW_PATH = BASE_DIR / "raw.parquet"
 PREPARED_PATH = BASE_DIR / "prepared.parquet"
 
