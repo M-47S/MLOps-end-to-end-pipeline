@@ -1,9 +1,13 @@
 from pathlib import Path
+
 import pandas as pd
-from evidently import Dataset, DataDefinition
+from evidently import DataDefinition, Dataset
 
 WS_PATH = Path(__file__).resolve().parent / "Workspaces"
-GOLDEN_DATASET = Path(__file__).resolve().parent.parent / "data" / "golden_dataset.parquet"
+GOLDEN_DATASET = (
+    Path(__file__).resolve().parent.parent / "data" / "golden_dataset.parquet"
+)
+
 
 def _get_definition(data: pd.DataFrame) -> DataDefinition:
     """Автоматически определяет типы колонок для Evidently."""
@@ -21,6 +25,7 @@ def _get_definition(data: pd.DataFrame) -> DataDefinition:
         categorical_columns=column_map["Categorical"],
         datetime_columns=column_map["Date"],
     )
+
 
 def load_data(fpath: str | Path) -> Dataset:
     """Загружает parquet-файл и оборачивает его в Evidently Dataset."""

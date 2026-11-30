@@ -19,15 +19,15 @@ helpers_mod = importlib.import_module("validation.helpers")
 reports_mod = importlib.import_module("validation.reports")
 tests_mod = importlib.import_module("validation.tests")
 
-from validation.helpers import GOLDEN_DATASET, _get_definition, load_data
+from validation.helpers import _get_definition, load_data
 from validation.main import main
 from validation.reports import _ensure_dataset, run_drift, run_quality
 from validation.tests import check_report
 
-
 # ---------------------------------------------------------------------------
 # Общие фикстуры
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def mixed_df():
@@ -64,11 +64,11 @@ def golden_path(tmp_path, monkeypatch):
 # helpers.py
 # ---------------------------------------------------------------------------
 
+
 class TestGetDefinition:
-    
     def test_returns_data_definition(self, mixed_df):
         assert isinstance(_get_definition(mixed_df), DataDefinition)
-        
+
     def test_empty_dataframe_gives_empty_lists(self):
         definition = _get_definition(pd.DataFrame())
 
@@ -89,7 +89,6 @@ class TestGetDefinition:
 
 
 class TestLoadData:
-
     def test_missing_file_raises(self, tmp_path):
         with pytest.raises(FileNotFoundError, match="not found"):
             load_data(tmp_path / "nope.parquet")
@@ -112,13 +111,12 @@ class TestLoadData:
         pd.testing.assert_frame_equal(loaded, mixed_df)
 
 
-
 # ---------------------------------------------------------------------------
 # tests.py
 # ---------------------------------------------------------------------------
 
-class TestCheckReport:
 
+class TestCheckReport:
     @staticmethod
     def _report(tests):
         report = MagicMock()
@@ -151,6 +149,7 @@ class TestCheckReport:
 # reports.py
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def mock_ensure_dataset(monkeypatch):
     """Подменяет _ensure_dataset, чтобы не тратить время на реальный Evidently."""
@@ -164,7 +163,7 @@ def _patch_report_and_metrics(monkeypatch):
     """Мокает Report и все классы метрик: проверяем, ЧЕМ собирается отчёт.
 
     run() возвращает сам отчёт — так ведёт себя реальный Report в Evidently 0.7,
-    поэтому modelируем это: report_instance.run.return_value = report_instance.
+    поэтому моделируем это: report_instance.run.return_value = report_instance.
     """
     report_cls = MagicMock()
     report_instance = MagicMock()
@@ -189,9 +188,8 @@ def _patch_report_and_metrics(monkeypatch):
 
 
 class TestEnsureDataset:
-
     def test_dataframe_wrapped_into_dataset(self, mixed_df):
-        df_definition = _get_definition(mixed_df)
+        _get_definition(mixed_df)
 
         dataset = _ensure_dataset(mixed_df)
 
@@ -207,11 +205,9 @@ class TestEnsureDataset:
 
 
 class TestRunQuality:
-
-    def test_report_built_with_expected_metrics(self, mock_ensure_dataset,
-                                                monkeypatch):
-        report_cls, report_instance, metric_mocks = (
-            _patch_report_and_metrics(monkeypatch)
+    def test_report_built_with_expected_metrics(self, mock_ensure_dataset, monkeypatch):
+        report_cls, report_instance, metric_mocks = _patch_report_and_metrics(
+            monkeypatch
         )
 
         result = run_quality("raw-input")
@@ -221,31 +217,27 @@ class TestRunQuality:
         for metric_mock in metric_mocks.values():
             metric_mock.assert_called_once()
         mock_ensure_dataset[0].assert_called_once_with("raw-input")
-        report_instance.run.assert_called_once_with(
-            current_data=mock_ensure_dataset[1]
-        )
+        report_instance.run.assert_called_once_with(current_data=mock_ensure_dataset[1])
 
     def test_metric_thresholds(self, mock_ensure_dataset, monkeypatch):
-        report_cls, report_instance, metric_mocks = (
-            _patch_report_and_metrics(monkeypatch)
+        _report_cls, _report_instance, metric_mocks = _patch_report_and_metrics(
+            monkeypatch
         )
 
         run_quality("raw-input")
 
         assert metric_mocks["ColumnCount"].call_args.kwargs["tests"] == ["EQ2"]
-        assert (
-            metric_mocks["DatasetMissingValueCount"].call_args.kwargs
-            ["share_tests"] == ["LT1"]
-        )
-        assert (
-            metric_mocks["DuplicatedRowCount"].call_args.kwargs
-            ["share_tests"] == ["LT2"]
-        )
+        assert metric_mocks["DatasetMissingValueCount"].call_args.kwargs[
+            "share_tests"
+        ] == ["LT1"]
+        assert metric_mocks["DuplicatedRowCount"].call_args.kwargs["share_tests"] == [
+            "LT2"
+        ]
         # DatasetCorrelations создаётся без тестов
         assert metric_mocks["DatasetCorrelations"].call_args.kwargs == {}
 
     def test_dataframe_input_wrapped(self, mock_ensure_dataset, monkeypatch):
-        report_cls, report_instance, _ = _patch_report_and_metrics(monkeypatch)
+        _report_cls, _report_instance, _ = _patch_report_and_metrics(monkeypatch)
 
         run_quality("raw-input")
 
@@ -253,12 +245,13 @@ class TestRunQuality:
 
 
 class TestRunDrift:
-
-    def test_report_built_with_drift_preset(self, mock_ensure_dataset,
-                                            monkeypatch):
+    def test_report_built_with_drift_preset(self, mock_ensure_dataset, monkeypatch):
         ensure, _ = mock_ensure_dataset
         cur_ds, ref_ds = MagicMock(name="cur"), MagicMock(name="ref")
-        ensure.side_effect = [cur_ds, ref_ds]  # первый вызов — current, второй — reference
+        ensure.side_effect = [
+            cur_ds,
+            ref_ds,
+        ]  # первый вызов — current, второй — reference
 
         preset_cls = MagicMock()
         preset_cls.return_value = MagicMock(name="preset")
@@ -284,12 +277,13 @@ class TestRunDrift:
             current_data=cur_ds, reference_data=ref_ds
         )
 
+
 # ---------------------------------------------------------------------------
 # main.py
 # ---------------------------------------------------------------------------
 
-class TestMain:
 
+class TestMain:
     def _patch_pipeline(self, monkeypatch, quality_ok, drift_ok):
         cur_ds = MagicMock(name="current_dataset")
         ref_ds = MagicMock(name="reference_dataset")
@@ -304,13 +298,18 @@ class TestMain:
         monkeypatch.setattr(main_mod, "check_report", check_mock)
         return load_data_mock, quality_mock, drift_mock, check_mock, cur_ds, ref_ds
 
-    def test_all_checks_passed_returns_zero(self, monkeypatch, two_files,
-                                            capsys):
+    def test_all_checks_passed_returns_zero(self, monkeypatch, two_files, capsys):
         current, reference = two_files
         monkeypatch.setattr(
-            sys, "argv",
-            ["main.py", "--current_data", str(current),
-             "--reference_data", str(reference)],
+            sys,
+            "argv",
+            [
+                "main.py",
+                "--current_data",
+                str(current),
+                "--reference_data",
+                str(reference),
+            ],
         )
         self._patch_pipeline(monkeypatch, quality_ok=True, drift_ok=True)
 
@@ -325,9 +324,15 @@ class TestMain:
     def test_failed_quality_returns_one(self, monkeypatch, two_files, capsys):
         current, reference = two_files
         monkeypatch.setattr(
-            sys, "argv",
-            ["main.py", "--current_data", str(current),
-             "--reference_data", str(reference)],
+            sys,
+            "argv",
+            [
+                "main.py",
+                "--current_data",
+                str(current),
+                "--reference_data",
+                str(reference),
+            ],
         )
         self._patch_pipeline(monkeypatch, quality_ok=False, drift_ok=True)
 
@@ -338,23 +343,29 @@ class TestMain:
         assert "Пайплайн остановлен" in captured.err
         assert "Quality check: ❌ FAILED" in captured.out
 
-
     def test_failed_drift_returns_one(self, monkeypatch, two_files):
         current, reference = two_files
         monkeypatch.setattr(
-            sys, "argv",
-            ["main.py", "--current_data", str(current),
-             "--reference_data", str(reference)],
+            sys,
+            "argv",
+            [
+                "main.py",
+                "--current_data",
+                str(current),
+                "--reference_data",
+                str(reference),
+            ],
         )
         self._patch_pipeline(monkeypatch, quality_ok=True, drift_ok=False)
 
         assert main() == 1
 
-    def test_missing_current_file_returns_one_without_loading(self, monkeypatch,
-                                                              tmp_path,
-                                                              golden_path):
+    def test_missing_current_file_returns_one_without_loading(
+        self, monkeypatch, tmp_path, golden_path
+    ):
         monkeypatch.setattr(
-            sys, "argv",
+            sys,
+            "argv",
             ["main.py", "--current_data", str(tmp_path / "ghost.parquet")],
         )
         load_data_mock = self._patch_pipeline(monkeypatch, True, True)[0]
@@ -364,37 +375,46 @@ class TestMain:
         assert code == 1
         load_data_mock.assert_not_called()
 
-    def test_missing_reference_file_returns_one(self, monkeypatch, tmp_path,
-                                                two_files):
+    def test_missing_reference_file_returns_one(self, monkeypatch, tmp_path, two_files):
         current, _ = two_files
         missing_ref = tmp_path / "absent.parquet"
         monkeypatch.setattr(
-            sys, "argv",
-            ["main.py", "--current_data", str(current),
-             "--reference_data", str(missing_ref)],
+            sys,
+            "argv",
+            [
+                "main.py",
+                "--current_data",
+                str(current),
+                "--reference_data",
+                str(missing_ref),
+            ],
         )
         load_data_mock = self._patch_pipeline(monkeypatch, True, True)[0]
 
         assert main() == 1
         load_data_mock.assert_not_called()
 
-    def test_default_reference_from_golden_dataset(self, monkeypatch, two_files,
-                                                   golden_path):
+    def test_default_reference_from_golden_dataset(
+        self, monkeypatch, two_files, golden_path
+    ):
         current, _ = two_files
         monkeypatch.setattr(sys, "argv", ["main.py", "--current_data", str(current)])
-        (load_data_mock, quality_mock, drift_mock, check_mock,
-         cur_ds, ref_ds) = self._patch_pipeline(monkeypatch, True, True)
+        (load_data_mock, quality_mock, drift_mock, check_mock, cur_ds, ref_ds) = (
+            self._patch_pipeline(monkeypatch, True, True)
+        )
 
         code = main()
 
         assert code == 0
         # reference загрузили из GOLDEN_DATASET, который мы подменили
         assert load_data_mock.call_args_list == [
-            call(current), call(golden_path),
+            call(current),
+            call(golden_path),
         ]
         quality_mock.assert_called_once_with(cur_ds)
         drift_mock.assert_called_once_with(cur_ds, ref_ds)
         # check_report вызван для обоих отчётов по порядку
         assert check_mock.call_args_list == [
-            call(quality_mock.return_value), call(drift_mock.return_value),
+            call(quality_mock.return_value),
+            call(drift_mock.return_value),
         ]

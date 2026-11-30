@@ -1,6 +1,5 @@
-from typing import List, Dict
 from evidently import Report
-from evidently.legacy.tests.base_test import TestStatus
+
 
 def check_report(report: Report) -> bool:
     """
@@ -8,7 +7,7 @@ def check_report(report: Report) -> bool:
     Возвращает True, если все тесты имеют статус SUCCESS (или тестов нет).
     """
     report_dict = report.dict()
-    tests: List[Dict] = report_dict.get("tests", [])
+    tests: list[dict] = report_dict.get("tests", [])
 
     for test in tests:
         status = test.get("status")

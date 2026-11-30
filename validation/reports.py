@@ -1,19 +1,18 @@
-from typing import Union
 import pandas as pd
-from evidently import Report, Dataset
-from evidently.presets import DataSummaryPreset, DataDriftPreset
+from evidently import Dataset, Report
 from evidently.metrics import (
-    DatasetMissingValueCount,
-    DuplicatedRowCount,
     ColumnCount,
     DatasetCorrelations,
+    DatasetMissingValueCount,
+    DuplicatedRowCount,
 )
-from evidently.tests import lt, eq, gt
+from evidently.presets import DataDriftPreset
+from evidently.tests import eq, lt
 
 from .helpers import _get_definition
 
 
-def _ensure_dataset(data: Union[pd.DataFrame, Dataset]) -> Dataset:
+def _ensure_dataset(data: pd.DataFrame | Dataset) -> Dataset:
     """Приводит входные данные к формату Evidently Dataset."""
     if isinstance(data, Dataset):
         return data
@@ -23,24 +22,31 @@ def _ensure_dataset(data: Union[pd.DataFrame, Dataset]) -> Dataset:
     raise TypeError(f"'data' must be DataFrame or Dataset, got {type(data)}")
 
 
-def run_quality(current_data: Union[pd.DataFrame, Dataset]) -> Report:
+def run_quality(current_data: pd.DataFrame | Dataset) -> Report:
     """Проверка качества данных (пропуски, дубликаты, схема)."""
     dataset = _ensure_dataset(current_data)
 
     # Создаем Report с метриками и сразу навешиваем на них тесты с порогами
-    report = Report([
-        ColumnCount(tests=[eq(2)]),
-        DatasetMissingValueCount(share_tests=[lt(0.01)]),  # Менее 1% пропусков в датасете
-        DuplicatedRowCount(share_tests=[lt(0.01)]),       # Менее 1% полных дубликатов строк
-        DatasetCorrelations(),                             # Константные признаки дадут NaN в корреляции
-    ], include_tests=True)
+    report = Report(
+        [
+            ColumnCount(tests=[eq(2)]),
+            DatasetMissingValueCount(
+                share_tests=[lt(0.01)]
+            ),  # Менее 1% пропусков в датасете
+            DuplicatedRowCount(
+                share_tests=[lt(0.01)]
+            ),  # Менее 1% полных дубликатов строк
+            DatasetCorrelations(),  # Константные признаки дадут NaN в корреляции
+        ],
+        include_tests=True,
+    )
 
     return report.run(current_data=dataset)
 
 
 def run_drift(
-    current_data: Union[pd.DataFrame, Dataset],
-    reference_data: Union[pd.DataFrame, Dataset],
+    current_data: pd.DataFrame | Dataset,
+    reference_data: pd.DataFrame | Dataset,
 ) -> Report:
     """Проверка дрейфа данных с настроенными порогами."""
     current = _ensure_dataset(current_data)
@@ -49,12 +55,15 @@ def run_drift(
     # Настраиваем DataDriftPreset:
     # drift_share=0.3 -> триггер при дрейфе хотя бы одной из двух колонок
     # cat_method="cramer_v" -> устойчивый тест для категориальных признаков
-    report = Report([
-        DataDriftPreset(
-            drift_share=0.3,
-            cat_method="hellinger",
-            cat_threshold=0.1,
-        )
-    ], include_tests=True)
+    report = Report(
+        [
+            DataDriftPreset(
+                drift_share=0.3,
+                cat_method="hellinger",
+                cat_threshold=0.1,
+            )
+        ],
+        include_tests=True,
+    )
 
     return report.run(current_data=current, reference_data=reference)

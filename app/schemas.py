@@ -1,20 +1,25 @@
-from pydantic import BaseModel, HttpUrl
-from typing import List, Protocol, Any
+from typing import Any, Protocol
+
 from numpy import ndarray
+from pydantic import BaseModel, HttpUrl
+
 
 class ModelLike(Protocol):
-    def predict(self, X: List[Any]) -> ndarray[Any]: ...
+    def predict(self, X: list[Any]) -> ndarray[Any]: ...
+
 
 class PredictRequest(BaseModel):
-    Password: List[str]
-    
+    Password: list[str]
+
+
 class PredictResponse(BaseModel):
-    Times: List[float]
-    
+    Times: list[float]
+
+
 class TriggerRequest(BaseModel):
     data_url: HttpUrl
-    
+
+
 class TriggerResponse(BaseModel):
     status: str
     message: str
-    

@@ -9,7 +9,7 @@ services (model_manager, trigger_pipeline) и main (lifespan).
 import importlib
 import os
 from types import SimpleNamespace
-from unittest.mock import MagicMock, call
+from unittest.mock import MagicMock
 
 import numpy as np
 import pytest
@@ -31,10 +31,14 @@ from app.schemas import PredictRequest, PredictResponse, TriggerRequest, Trigger
 from app.services.model_manager import ModelManager
 from app.services.trigger_pipeline import TriggerPipeline
 
-
 MLFLOW_KEYS = {
-    "TRACKING_URI", "REGISTRY_NAME", "TRACKING_USERNAME", "TRACKING_PASSWORD",
-    "ACCESS_KEY_ID", "SECRET_ACCESS_KEY", "S3_ENDPOINT_URL",
+    "TRACKING_URI",
+    "REGISTRY_NAME",
+    "TRACKING_USERNAME",
+    "TRACKING_PASSWORD",
+    "ACCESS_KEY_ID",
+    "SECRET_ACCESS_KEY",
+    "S3_ENDPOINT_URL",
 }
 GITLAB_KEYS = {"URL", "TOKEN", "PROJECT", "TRIGGER"}
 
@@ -43,8 +47,8 @@ GITLAB_KEYS = {"URL", "TOKEN", "PROJECT", "TRIGGER"}
 # config.py
 # ---------------------------------------------------------------------------
 
-class TestConfig:
 
+class TestConfig:
     def test_mlflow_config_keys(self):
         assert MLFLOW_KEYS <= set(config_mod.MLFLOW_CONFIG)
 
@@ -54,8 +58,12 @@ class TestConfig:
     def test_env_reading_and_missing_values(self, monkeypatch):
         """Reload конфига с подменённым dotenv.load_dotenv: значения берутся
         только из os.environ, а не из .env-файла."""
-        keys = ("MLFLOW_TRACKING_URI", "MLFLOW_REGISTRY_NAME",
-                "GITLAB_TOKEN", "GITLAB_URL")
+        keys = (
+            "MLFLOW_TRACKING_URI",
+            "MLFLOW_REGISTRY_NAME",
+            "GITLAB_TOKEN",
+            "GITLAB_URL",
+        )
         saved = {k: os.environ.get(k) for k in keys}
         try:
             # патчим источник: при reload config.py заново делает
@@ -83,13 +91,12 @@ class TestConfig:
             importlib.reload(config_mod)
 
 
-
 # ---------------------------------------------------------------------------
 # dependecies.py
 # ---------------------------------------------------------------------------
 
-class TestDependencies:
 
+class TestDependencies:
     def test_get_model_returns_state_model(self):
         req = MagicMock()
         req.app.state.model = "MODEL_SENTINEL"
@@ -105,8 +112,8 @@ class TestDependencies:
 # schemas.py
 # ---------------------------------------------------------------------------
 
-class TestSchemas:
 
+class TestSchemas:
     def test_predict_request_ok(self):
         req = PredictRequest(Password=["abc", "123"])
         assert req.Password == ["abc", "123"]
@@ -136,6 +143,7 @@ class TestSchemas:
 # api: общие фикстуры (свежий FastAPI без lifespan — state кладём вручную)
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def test_app():
     app = FastAPI()
@@ -145,7 +153,6 @@ def test_app():
 
 
 class TestPredictApi:
-
     def test_predict_returns_times(self, test_app):
         # state.model — это ModelManager, его predict возвращает .tolist()
         model = MagicMock()
@@ -171,7 +178,6 @@ class TestPredictApi:
 
 
 class TestTriggerApi:
-
     def test_trigger_returns_202_and_runs_background(self, test_app):
         start = MagicMock(return_value=MagicMock(name="pipeline"))
         test_app.state.trigger = SimpleNamespace(start_trigger=start)
@@ -185,36 +191,38 @@ class TestTriggerApi:
         assert resp.status_code == 202
         assert resp.json() == {"status": "ok", "message": "Pipeline has been launched"}
         # В TestClient фоновые задачи выполняются до возврата из post()
-        start.assert_called_once_with(
-            "https://example.com/new.parquet", "develop"
-        )
+        start.assert_called_once_with("https://example.com/new.parquet", "develop")
 
     def test_trigger_invalid_url_422(self, test_app):
         test_app.state.trigger = SimpleNamespace(start_trigger=MagicMock())
         client = TestClient(test_app)
-        assert client.post("/trigger/", json={"data_url": "not-a-url"}).status_code == 422
+        assert (
+            client.post("/trigger/", json={"data_url": "not-a-url"}).status_code == 422
+        )
 
 
 # ---------------------------------------------------------------------------
 # services/model_manager.py
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def mm_and_client(monkeypatch):
     client = MagicMock()
     monkeypatch.setattr(
-        ModelManager, "get_mlflow_client",
+        ModelManager,
+        "get_mlflow_client",
         staticmethod(lambda config: client),
     )
     manager = ModelManager(
-        model_name="pass_model", alias="prod",
+        model_name="pass_model",
+        alias="prod",
         config={"TRACKING_URI": "http://fake:5000"},
     )
     return manager, client
 
 
 class TestModelManager:
-
     def test_init_stores_settings(self, mm_and_client):
         mm, client = mm_and_client
         assert mm.model_name == "pass_model"
@@ -319,8 +327,9 @@ class TestModelManager:
         assert mm._version == "1"
         assert "Ошибка фонового обновления" in capsys.readouterr().out
 
-    def test_start_background_polling_starts_daemon_thread(self, mm_and_client,
-                                                           monkeypatch):
+    def test_start_background_polling_starts_daemon_thread(
+        self, mm_and_client, monkeypatch
+    ):
         mm, _ = mm_and_client
         thread_cls = MagicMock()
         monkeypatch.setattr(mm_mod.threading, "Thread", thread_cls)
@@ -335,11 +344,14 @@ class TestModelManager:
 
 
 class TestMlflowClientFactory:
-
     def test_sets_env_and_creates_client(self, monkeypatch):
-        for name in ("MLFLOW_TRACKING_USERNAME", "MLFLOW_TRACKING_PASSWORD",
-                     "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
-                     "MLFLOW_S3_ENDPOINT_URL"):
+        for name in (
+            "MLFLOW_TRACKING_USERNAME",
+            "MLFLOW_TRACKING_PASSWORD",
+            "AWS_ACCESS_KEY_ID",
+            "AWS_SECRET_ACCESS_KEY",
+            "MLFLOW_S3_ENDPOINT_URL",
+        ):
             monkeypatch.delenv(name, raising=False)
 
         client_cls = MagicMock()
@@ -367,9 +379,13 @@ class TestMlflowClientFactory:
         )
 
     def test_skips_missing_credentials(self, monkeypatch):
-        for name in ("MLFLOW_TRACKING_USERNAME", "MLFLOW_TRACKING_PASSWORD",
-                     "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
-                     "MLFLOW_S3_ENDPOINT_URL"):
+        for name in (
+            "MLFLOW_TRACKING_USERNAME",
+            "MLFLOW_TRACKING_PASSWORD",
+            "AWS_ACCESS_KEY_ID",
+            "AWS_SECRET_ACCESS_KEY",
+            "MLFLOW_S3_ENDPOINT_URL",
+        ):
             monkeypatch.delenv(name, raising=False)
 
         client_cls = MagicMock()
@@ -377,14 +393,19 @@ class TestMlflowClientFactory:
 
         ModelManager.get_mlflow_client(config={"TRACKING_URI": "http://x:5000"})
 
-        for name in ("MLFLOW_TRACKING_USERNAME", "MLFLOW_TRACKING_PASSWORD",
-                     "AWS_ACCESS_KEY_ID", "MLFLOW_S3_ENDPOINT_URL"):
+        for name in (
+            "MLFLOW_TRACKING_USERNAME",
+            "MLFLOW_TRACKING_PASSWORD",
+            "AWS_ACCESS_KEY_ID",
+            "MLFLOW_S3_ENDPOINT_URL",
+        ):
             assert name not in os.environ
 
 
 # ---------------------------------------------------------------------------
 # services/trigger_pipeline.py
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def tp_and_mocks(monkeypatch):
@@ -406,7 +427,6 @@ def tp_and_mocks(monkeypatch):
 
 
 class TestTriggerPipeline:
-
     def test_init_connects_and_loads_project(self, tp_and_mocks):
         tp, gitlab_cls, project, logger = tp_and_mocks
 
@@ -425,10 +445,15 @@ class TestTriggerPipeline:
         monkeypatch.setattr(tp_mod, "Gitlab", gitlab_cls)
         gitlab_cls.return_value.projects.get.return_value = MagicMock(id=1)
 
-        tp = TriggerPipeline(config={
-            "URL": "https://gitlab.example.com", "TOKEN": "t",
-            "PROJECT": "1", "TRIGGER": "tok",
-        }, logger=None)
+        tp = TriggerPipeline(
+            config={
+                "URL": "https://gitlab.example.com",
+                "TOKEN": "t",
+                "PROJECT": "1",
+                "TRIGGER": "tok",
+            },
+            logger=None,
+        )
 
         assert tp.project is gitlab_cls.return_value.projects.get.return_value
 
@@ -474,8 +499,8 @@ class TestTriggerPipeline:
 # main.py: wiring и lifespan
 # ---------------------------------------------------------------------------
 
-class TestAppWiring:
 
+class TestAppWiring:
     @staticmethod
     def _patch_lifespan(monkeypatch):
         mm_instance = MagicMock(name="model_manager")
@@ -503,4 +528,3 @@ class TestAppWiring:
 
         assert resp.status_code == 200
         assert resp.json() == {"Times": [0.5]}
-

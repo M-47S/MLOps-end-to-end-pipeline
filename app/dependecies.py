@@ -1,7 +1,7 @@
+from collections.abc import Callable
+
 from fastapi import Request
 from gitlab.v4.objects import ProjectPipeline
-
-from typing import Callable
 
 from .schemas import ModelLike
 
@@ -11,6 +11,7 @@ def get_model(request: Request) -> ModelLike:
     Возвращает sklearn модель из реестра Mlflow
     """
     return request.app.state.model
+
 
 def get_trigger(request: Request) -> Callable[[str, str], ProjectPipeline]:
     """

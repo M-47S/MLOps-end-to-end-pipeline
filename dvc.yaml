@@ -1,6 +1,6 @@
 stages:
   prepare_data:
-    cmd: python -m ML.data --url ${data.url}
+    cmd: python -m ml.data --url ${data.url}
     deps:
       - ML/data.py
     params:
@@ -10,9 +10,9 @@ stages:
       - data/prepared.parquet
   
   train_model:
-    cmd: python -m ML.train --data data/prepared.parquet --message "from dvc pipeline"
+    cmd: python -m ml.train --data data/prepared.parquet --message "from dvc pipeline"
     deps:
-      - ML/train.py
+      - ml/train.py
       - data/prepared.parquet
       
 

@@ -1,5 +1,5 @@
 """
-Unit-тесты для ML-модуля: data.py, model.py, registry.py, structs.py, train.py.
+Unit-тесты для ml-модуля: data.py, model.py, registry.py, structs.py, train.py.
 
 Запуск из корня проекта:
     pytest -v tests/unit/test_ML.py
@@ -16,17 +16,16 @@ import httpx
 import numpy as np
 import pandas as pd
 import pytest
-
 from mlflow.exceptions import MlflowException
 
 # Импортируем именно МОДУЛИ (не функции!), чтобы monkeypatch и reload работали
-data_mod = importlib.import_module("ML.data")
-reg = importlib.import_module("ML.registry")
-train_mod = importlib.import_module("ML.train")
+data_mod = importlib.import_module("ml.data")
+reg = importlib.import_module("ml.registry")
+train_mod = importlib.import_module("ml.train")
 
-from ML.data import _get_raw_data_from_url, _prepare_and_unload_data
-from ML.model import make_pipeline
-from ML.registry import (
+from ml.data import _get_raw_data_from_url, _prepare_and_unload_data
+from ml.model import make_pipeline
+from ml.registry import (
     get_loggable_params,
     init_experiment,
     init_mlflow,
@@ -35,13 +34,13 @@ from ML.registry import (
     register_model,
     update_alias,
 )
-from ML.structs import MLFLOW_CONFIG, Model
-from ML.train import load_data, split_data, train
-
+from ml.structs import MLFLOW_CONFIG
+from ml.train import load_data, split_data, train
 
 # ---------------------------------------------------------------------------
 # Общие фикстуры
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def raw_paths(tmp_path, monkeypatch):
@@ -58,8 +57,18 @@ def prepared_df():
     """10 строк: одна фича-строка + target последним столбцом."""
     return pd.DataFrame(
         {
-            "text": ["abc", "defgh", "xy", "longer", "pass", "word", "z",
-                     "abcd", "ef", "ghij"],
+            "text": [
+                "abc",
+                "defgh",
+                "xy",
+                "longer",
+                "pass",
+                "word",
+                "z",
+                "abcd",
+                "ef",
+                "ghij",
+            ],
             "target": [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0],
         }
     )
@@ -97,13 +106,12 @@ def _not_exist_exc():
     return exc
 
 
-
 # ---------------------------------------------------------------------------
 # data.py
 # ---------------------------------------------------------------------------
 
-class TestGetRawDataFromUrl:
 
+class TestGetRawDataFromUrl:
     def test_json_response_saved_as_parquet(self, raw_paths, monkeypatch):
         raw, _ = raw_paths
         payload = [
@@ -114,7 +122,7 @@ class TestGetRawDataFromUrl:
         resp.headers = {"content-type": "application/json"}
         resp.json.return_value = payload
         resp.raise_for_status.return_value = None
-        monkeypatch.setattr("ML.data.httpx.get", lambda *a, **k: resp)
+        monkeypatch.setattr("ml.data.httpx.get", lambda *a, **k: resp)
 
         _get_raw_data_from_url("http://fake.url/data")
 
@@ -131,7 +139,7 @@ class TestGetRawDataFromUrl:
         resp.headers = {"content-type": "application/octet-stream"}
         resp.content = buf.getvalue()
         resp.raise_for_status.return_value = None
-        monkeypatch.setattr("ML.data.httpx.get", lambda *a, **k: resp)
+        monkeypatch.setattr("ml.data.httpx.get", lambda *a, **k: resp)
 
         _get_raw_data_from_url("http://fake.url/data.parquet")
 
@@ -139,21 +147,20 @@ class TestGetRawDataFromUrl:
         assert list(df.columns) == ["a", "b"]
 
     def test_http_error_propagates(self, raw_paths, monkeypatch):
-        raw, _ = raw_paths
+        _raw, _ = raw_paths
         req = httpx.Request("GET", "http://fake.url")
         bad = httpx.Response(500, request=req)
         resp = MagicMock()
         resp.raise_for_status.side_effect = httpx.HTTPStatusError(
             "boom", request=req, response=bad
         )
-        monkeypatch.setattr("ML.data.httpx.get", lambda *a, **k: resp)
+        monkeypatch.setattr("ml.data.httpx.get", lambda *a, **k: resp)
 
         with pytest.raises(httpx.HTTPStatusError):
             _get_raw_data_from_url("http://fake.url")
 
 
 class TestPrepareAndUnloadData:
-
     def test_renames_last_column_to_target(self, raw_paths):
         raw, prep = raw_paths
         pd.DataFrame({"text": ["a", "b"], "score": [0.1, 0.2]}).to_parquet(raw)
@@ -192,8 +199,8 @@ class TestPrepareAndUnloadData:
 # model.py
 # ---------------------------------------------------------------------------
 
-class TestMakePipeline:
 
+class TestMakePipeline:
     def test_steps_names(self):
         p = make_pipeline()
         assert [name for name, _ in p.steps] == ["vect", "tfidf", "clf"]
@@ -230,11 +237,15 @@ class TestMakePipeline:
 # registry.py
 # ---------------------------------------------------------------------------
 
-class TestInitMlflow:
 
+class TestInitMlflow:
     def test_sets_env_and_recreates_client(self, mlflow_config, monkeypatch):
-        for name in ("MLFLOW_TRACKING_URI", "MLFLOW_TRACKING_USERNAME",
-                     "MLFLOW_TRACKING_PASSWORD", "MLFLOW_S3_ENDPOINT_URL"):
+        for name in (
+            "MLFLOW_TRACKING_URI",
+            "MLFLOW_TRACKING_USERNAME",
+            "MLFLOW_TRACKING_PASSWORD",
+            "MLFLOW_S3_ENDPOINT_URL",
+        ):
             monkeypatch.delenv(name, raising=False)
 
         client_cls = MagicMock()
@@ -250,7 +261,6 @@ class TestInitMlflow:
 
 
 class TestInitExperiment:
-
     def test_creates_new_experiment(self, mock_client, fake_mlflow):
         mock_client.search_experiments.return_value = []
         mock_client.create_experiment.return_value = "42"
@@ -293,7 +303,6 @@ class TestInitExperiment:
 
 
 class TestUpdateAlias:
-
     def test_moves_old_prod_to_archive(self, mock_client):
         old = MagicMock()
         old.version = "2"
@@ -336,7 +345,6 @@ class TestUpdateAlias:
 
 
 class TestRegisterIsExists:
-
     def test_model_exists(self, mock_client):
         assert register_is_exists("mymodel") is True
         mock_client.get_registered_model.assert_called_once_with("mymodel")
@@ -354,7 +362,6 @@ class TestRegisterIsExists:
 
 
 class TestRegisterModel:
-
     def _setup(self, mock_client, fake_mlflow, monkeypatch):
         log_artifacts = MagicMock()
         monkeypatch.setattr(reg, "_log_sklearn_model_via_artifacts", log_artifacts)
@@ -379,8 +386,9 @@ class TestRegisterModel:
             name="mymodel", alias="test", version="5"
         )
 
-    def test_creates_registry_entry_if_missing(self, mock_client, fake_mlflow,
-                                               monkeypatch):
+    def test_creates_registry_entry_if_missing(
+        self, mock_client, fake_mlflow, monkeypatch
+    ):
         self._setup(mock_client, fake_mlflow, monkeypatch)
         mock_client.get_registered_model.side_effect = _not_exist_exc()
         active = MagicMock()
@@ -394,8 +402,7 @@ class TestRegisterModel:
             name="mymodel", source="runs:/run-1/model", run_id="run-1"
         )
 
-    def test_without_alias_no_alias_set(self, mock_client, fake_mlflow,
-                                        monkeypatch):
+    def test_without_alias_no_alias_set(self, mock_client, fake_mlflow, monkeypatch):
         self._setup(mock_client, fake_mlflow, monkeypatch)
         active = MagicMock()
         active.info.run_id = "run-1"
@@ -407,15 +414,14 @@ class TestRegisterModel:
 
 
 class TestGetLoggableParams:
-
     class FakeModel:
         def get_params(self, deep=True):
             return {
-                "steps": [("a", "b")],       # служебный ключ пайплайна
+                "steps": [("a", "b")],  # служебный ключ пайплайна
                 "alpha": 1.0,
-                "tol": None,                 # MLflow не принимает None
-                "tokenizer": str,            # callable
-                "description": "x" * 1000,   # слишком длинное значение
+                "tol": None,  # MLflow не принимает None
+                "tokenizer": str,  # callable
+                "description": "x" * 1000,  # слишком длинное значение
             }
 
     def test_excludes_steps_none_and_callables(self):
@@ -436,16 +442,13 @@ class TestGetLoggableParams:
 
 
 class TestLogPipelineParams:
-
     def test_without_tuned_params(self, fake_mlflow):
         model = MagicMock()
         model.get_params.return_value = {"alpha": 1.0}
 
         log_pipeline_params(model, run_id="r1")
 
-        fake_mlflow.log_params.assert_called_once_with(
-            {"alpha": "1.0"}, run_id="r1"
-        )
+        fake_mlflow.log_params.assert_called_once_with({"alpha": "1.0"}, run_id="r1")
 
     def test_with_tuned_params(self, fake_mlflow):
         model = MagicMock()
@@ -461,8 +464,8 @@ class TestLogPipelineParams:
 # structs.py
 # ---------------------------------------------------------------------------
 
-class TestStructs:
 
+class TestStructs:
     def test_mlflow_config_is_dataclass(self):
         cfg = MLFLOW_CONFIG("uri", "user", "pass", "s3://e")
         assert cfg.TRACKING_URI == "uri"
@@ -486,8 +489,8 @@ class TestStructs:
 # train.py
 # ---------------------------------------------------------------------------
 
-class TestLoadData:
 
+class TestLoadData:
     def test_empty_path_raises(self):
         with pytest.raises(ValueError, match="no empty"):
             load_data("")
@@ -508,7 +511,6 @@ class TestLoadData:
 
 
 class TestSplitData:
-
     def test_split_shapes_and_no_target_in_X(self, prepared_df):
         X_train, X_test, y_train, y_test = split_data(prepared_df)
 
@@ -536,7 +538,6 @@ class TestSplitData:
 
 
 class TestTrain:
-
     def test_train_returns_best_model_and_run_id(self, prepared_df, monkeypatch):
         # Мокаем GridSearchCV: fit ничего не делает, best_estimator_ — заглушка
         dummy_model = MagicMock()
@@ -565,7 +566,7 @@ class TestTrain:
         assert run_id == "run-42"
 
         # GridSearch создан с ожидаемыми настройками
-        args, kwargs = gs_cls.call_args
+        _args, kwargs = gs_cls.call_args
         assert kwargs["scoring"] == "neg_mean_squared_error"
         assert kwargs["cv"] == 4
         assert "clf__alpha" in kwargs["param_grid"]
@@ -583,7 +584,8 @@ class TestTrain:
 
         # Параметры пайплайна залогированы с tuned-пометками
         log_pipeline_params_mock.assert_called_once_with(
-            model=dummy_model, run_id="run-42",
+            model=dummy_model,
+            run_id="run-42",
             tuned_params={"clf__alpha": 1.0},
         )
 

@@ -1,14 +1,17 @@
-import sys
 import argparse
+import sys
 from pathlib import Path
 
-from .helpers import load_data, GOLDEN_DATASET
-from .reports import run_quality, run_drift
+from .helpers import GOLDEN_DATASET, load_data
+from .reports import run_drift, run_quality
 from .tests import check_report
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Валидация данных для CI/CD")
-    parser.add_argument("--current_data", required=True, help="Путь к проверяемым данным (parquet)")
+    parser.add_argument(
+        "--current_data", required=True, help="Путь к проверяемым данным (parquet)"
+    )
     parser.add_argument(
         "--reference_data",
         default=str(GOLDEN_DATASET),
@@ -44,6 +47,7 @@ def main() -> int:
     else:
         print("❌ Обнаружены проблемы с данными. Пайплайн остановлен.", file=sys.stderr)
         return 1
+
 
 if __name__ == "__main__":
     sys.exit(main())

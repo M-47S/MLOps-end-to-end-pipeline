@@ -1,27 +1,21 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Body, Depends
 
-from typing import Annotated, List
-
-from ..schemas import (
-    ModelLike,
-    PredictRequest, 
-    PredictResponse
-)
-from ..services.model_manager import ModelManager
 from ..dependecies import get_model
+from ..schemas import ModelLike, PredictRequest, PredictResponse
 
-ROUTER = APIRouter(
-    prefix="/predict",
-    tags=["predict"]
-)
+ROUTER = APIRouter(prefix="/predict", tags=["predict"])
+
+ModelDep = Annotated[ModelLike, Depends(get_model)]
+
 
 @ROUTER.post("/", response_model=PredictResponse)
 def predict(
-    request: Annotated[PredictRequest, Body()], 
-    model: ModelLike = Depends(get_model)
+    request: Annotated[PredictRequest, Body()], model: ModelDep
 ) -> PredictResponse:
-    passwords: List[str] = request.Password
+    passwords: list[str] = request.Password
 
     times = model.predict(passwords)
-    
+
     return PredictResponse(Times=times)
