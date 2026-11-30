@@ -1,6 +1,7 @@
 .python:
   image: python:3.13-slim
   before_script:
+    - apt-get update && apt-get install -y --no-install-recommends git bash
     - mkdir -p data
     - chmod 755 ./env_dvc.sh
     - pip install --upgrade pip
@@ -66,7 +67,7 @@ load_data:
     DVC_DATA_PATH: $DATA_DIR/prepared.parquet.dvc
   script:
     # 1. Скачиваем данные
-    - python -m ML.data --url $DATA_URL
+    - python -m ml.data --url $DATA_URL
     # 2. Фиксируем и отслеживаем данные
     - dvc add $DATA_PATH
     - dvc push
@@ -113,7 +114,7 @@ training:
       artifacts: false
   script:
     - dvc pull "$DVC_DATA_PATH"
-    - python -m ML.train --data "$DATA_PATH" --alias "prod" --message "$MESSAGE"
+    - python -m ml.train --data "$DATA_PATH" --alias "prod" --message "$MESSAGE"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
       when: on_success
