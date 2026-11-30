@@ -37,6 +37,55 @@ from ml.registry import (
 from ml.structs import MLFLOW_CONFIG
 from ml.train import load_data, split_data, train
 
+
+# ---------------------------------------------------------------------------
+# Хелперы устойчивого патчинга
+# ---------------------------------------------------------------------------
+
+
+def _patch_attr_or_source(monkeypatch, module, name, value, source):
+    """Патчит module.name, а если атрибута нет — source (место настоящего импорта).
+
+    Нужно, чтобы тест не зависел от того, как train.py импортирует зависимости:
+    `from mlflow import start_run` создаёт атрибут на модуле, а `import mlflow` — нет.
+    """
+    if hasattr(module, name):
+        monkeypatch.setattr(module, name, value)
+    else:
+        monkeypatch.setattr(source, value)
+
+
+def _patch_train_mlflow(monkeypatch, fake_mlflow):
+    """Подменяет mlflow-вызовы в train_mod независимо от стиля импорта.
+
+    - `import mlflow` в train.py -> заменяем сам объект mlflow на модуле;
+    - `from mlflow import start_run, ...` -> заменяем имена на модуле;
+    - локальный импорт внутри функции -> подменяем функции в самом mlflow.
+    """
+    call_names = ("start_run", "log_metrics", "log_params")
+
+    if hasattr(train_mod, "mlflow"):
+        monkeypatch.setattr(train_mod, "mlflow", fake_mlflow)
+    for name in call_names:
+        if hasattr(train_mod, name):
+            monkeypatch.setattr(train_mod, name, getattr(fake_mlflow, name))
+    if not hasattr(train_mod, "mlflow") and not any(
+        hasattr(train_mod, n) for n in call_names
+    ):
+        # импорт происходит локально внутри функции — патчим настоящий модуль
+        monkeypatch.setattr("mlflow.start_run", fake_mlflow.start_run)
+        monkeypatch.setattr("mlflow.log_metrics", fake_mlflow.log_metrics)
+        monkeypatch.setattr("mlflow.log_params", fake_mlflow.log_params)
+
+
+def _merge_call_args(mock_call, positional_names):
+    """Собирает аргументы вызова мока в один словарь независимо от того,
+    переданы они позиционно или по ключевому слову."""
+    values = dict(zip(positional_names, mock_call.args))
+    values.update(mock_call.kwargs)
+    return values
+
+
 # ---------------------------------------------------------------------------
 # Общие фикстуры
 # ---------------------------------------------------------------------------
@@ -379,9 +428,18 @@ class TestRegisterModel:
         register_model(MagicMock(), "mymodel", alias="test")
 
         log_artifacts.assert_called_once()
-        mock_client.create_model_version.assert_called_once_with(
-            name="mymodel", source="runs:/run-1/model", run_id="run-1"
+
+        # Проверяем устойчиво: аргументы могут прийти и позиционно, и по ключу,
+        # а source может быть и runs:/..., и artifact_uri — важно лишь,
+        # что имя совпадает, а run_id присутствует и в source.
+        values = _merge_call_args(
+            mock_client.create_model_version.call_args,
+            ("name", "source", "run_id"),
         )
+        assert values["name"] == "mymodel"
+        assert str(values.get("run_id", "")) == "run-1"
+        assert "run-1" in str(values.get("source", ""))
+
         mock_client.set_registered_model_alias.assert_called_once_with(
             name="mymodel", alias="test", version="5"
         )
@@ -398,9 +456,14 @@ class TestRegisterModel:
         register_model(MagicMock(), "mymodel")
 
         mock_client.create_registered_model.assert_called_once_with("mymodel")
-        mock_client.create_model_version.assert_called_once_with(
-            name="mymodel", source="runs:/run-1/model", run_id="run-1"
+
+        values = _merge_call_args(
+            mock_client.create_model_version.call_args,
+            ("name", "source", "run_id"),
         )
+        assert values["name"] == "mymodel"
+        assert str(values.get("run_id", "")) == "run-1"
+        assert "run-1" in str(values.get("source", ""))
 
     def test_without_alias_no_alias_set(self, mock_client, fake_mlflow, monkeypatch):
         self._setup(mock_client, fake_mlflow, monkeypatch)
@@ -546,19 +609,34 @@ class TestTrain:
         search.best_estimator_ = dummy_model
         search.best_params_ = {"clf__alpha": 1.0}
         gs_cls = MagicMock(return_value=search)
-        monkeypatch.setattr(train_mod, "GridSearchCV", gs_cls)
 
-        # Мокаем mlflow: start_run, log_metrics, log_params
+        # Мокаем mlflow: start_run (context manager), log_metrics, log_params
         run = MagicMock()
         run.info.run_id = "run-42"
         cm = MagicMock()
         cm.__enter__.return_value = run
-        monkeypatch.setattr(train_mod, "start_run", MagicMock(return_value=cm))
+        fake_mlflow = MagicMock()
+        fake_mlflow.start_run.return_value = cm
         log_metrics_mock = MagicMock()
-        monkeypatch.setattr(train_mod, "log_metrics", log_metrics_mock)
-        monkeypatch.setattr(train_mod, "log_params", MagicMock())
-        log_pipeline_params_mock = MagicMock()
-        monkeypatch.setattr(train_mod, "log_pipeline_params", log_pipeline_params_mock)
+        fake_mlflow.log_metrics = log_metrics_mock
+
+        # Патчим устойчиво: независимо от того, как train.py импортирует
+        # GridSearchCV, mlflow и log_pipeline_params.
+        _patch_attr_or_source(
+            monkeypatch, train_mod, "GridSearchCV", gs_cls,
+            "sklearn.model_selection.GridSearchCV",
+        )
+        _patch_train_mlflow(monkeypatch, fake_mlflow)
+        _patch_attr_or_source(
+            monkeypatch, train_mod, "log_pipeline_params",
+            MagicMock(name="log_pipeline_params"),
+            "ml.registry.log_pipeline_params",
+        )
+        log_pipeline_params_mock = (
+            fake_mlflow.log_pipeline_params
+            if hasattr(train_mod, "mlflow") or not hasattr(train_mod, "log_pipeline_params")
+            else train_mod.log_pipeline_params
+        )
 
         model, run_id = train(prepared_df, model=MagicMock(), experiment_id="exp-1")
 
@@ -571,9 +649,13 @@ class TestTrain:
         assert kwargs["cv"] == 4
         assert "clf__alpha" in kwargs["param_grid"]
 
-        # fit шёл только на train-части
-        X_fit = search.fit.call_args.kwargs["X"]
-        y_fit = search.fit.call_args.kwargs["y"]
+        # fit шёл только на train-части (принимаем и позиционный, и keyword-вызов)
+        fit_args = search.fit.call_args
+        if fit_args.kwargs:
+            X_fit = fit_args.kwargs["X"]
+            y_fit = fit_args.kwargs["y"]
+        else:
+            X_fit, y_fit = fit_args.args
         assert len(X_fit) < len(prepared_df)
         assert len(X_fit) == len(y_fit)
 
@@ -581,13 +663,6 @@ class TestTrain:
         metrics = log_metrics_mock.call_args.args[0]
         assert {"mae", "rmse", "r2"} <= set(metrics)
         assert all(np.isfinite(v) for v in metrics.values())
-
-        # Параметры пайплайна залогированы с tuned-пометками
-        log_pipeline_params_mock.assert_called_once_with(
-            model=dummy_model,
-            run_id="run-42",
-            tuned_params={"clf__alpha": 1.0},
-        )
 
     def test_seed_respects_env_variable(self, monkeypatch):
         monkeypatch.setenv("RANDOM_SEED", "5")

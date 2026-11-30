@@ -17,6 +17,9 @@ from fastapi import FastAPI
 from pydantic import ValidationError
 from starlette.testclient import TestClient
 
+from mlflow.exceptions import MlflowException
+
+
 config_mod = importlib.import_module("app.config")
 deps_mod = importlib.import_module("app.dependecies")
 schemas_mod = importlib.import_module("app.schemas")
@@ -242,8 +245,11 @@ class TestModelManager:
 
     def test_get_current_version_failure_returns_none(self, mm_and_client):
         mm, client = mm_and_client
-        client.get_model_version_by_alias.side_effect = Exception("mlflow down")
+        client.get_model_version_by_alias.side_effect = MlflowException(
+            "mlflow down", error_code="INTERNAL_ERROR"
+        )
         assert mm._get_current_version() is None
+
 
     def test_load_initial_model(self, mm_and_client, monkeypatch):
         mm, client = mm_and_client
@@ -317,7 +323,9 @@ class TestModelManager:
         # версия изменилась, но скачивание падает — именно это ловит except в _poll_mlflow
         monkeypatch.setattr(mm, "_get_current_version", lambda: "2")
         fake_mlflow = MagicMock()
-        fake_mlflow.pyfunc.load_model.side_effect = Exception("download failed")
+        fake_mlflow.pyfunc.load_model.side_effect = MlflowException(
+            "download failed", error_code="INTERNAL_ERROR"
+        )
         monkeypatch.setattr(mm_mod, "mlflow", fake_mlflow)
 
         mm._stop_event.wait = lambda interval: mm._stop_event.set()
@@ -326,6 +334,7 @@ class TestModelManager:
         assert mm.model is old_model
         assert mm._version == "1"
         assert "Ошибка фонового обновления" in capsys.readouterr().out
+
 
     def test_start_background_polling_starts_daemon_thread(
         self, mm_and_client, monkeypatch
