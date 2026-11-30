@@ -5,7 +5,7 @@ uvicorn[standard]==0.54.0
 # --- ML ---
 scikit-learn==1.9.1
 joblib==1.6.0
-pandas<3
+pandas==2.3.3
 numpy==2.5.4
 
 # --- MLOps ---
@@ -24,4 +24,3 @@ ruff==0.17.3
 multipledispatch==1.0.0
 multidict==7.2.1
 multipart==2.0.1
-boto3==1.43.124
