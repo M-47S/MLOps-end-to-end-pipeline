@@ -1,15 +1,3 @@
-.python:
-  image: python:3.13-slim
-  before_script:
-    - apt-get update && apt-get install -y --no-install-recommends git bash
-    - mkdir -p data
-    - chmod 755 ./env_dvc.sh
-    - pip install --upgrade pip
-    - pip install -r requirements.txt
-    - git config --global --add safe.directory $CI_PROJECT_DIR
-    - source ./env_dvc.sh
-
-
 stages:
   - check
   - test
@@ -18,15 +6,45 @@ stages:
   - build
   - deploy
 
-
 variables:
   DATA_URL: "None"
   DATA_DIR: ./data
 
+# ==========================================
+# ШАБЛОНЫ (TEMPLATES)
+# ==========================================
+
+# 1. Базовый шаблон (общий для всех)
+.python_base:
+  image: python:3.13-slim
+  before_script:
+    - pip install --upgrade pip
+
+# 2. Легкий шаблон (только для линтеров и тестов)
+# Не тянет тяжелые ML-библиотеки, работает за секунды
+.python_light:
+  extends: .python_base
+  before_script:
+    - pip install ruff==0.17.3 pytest==9.2.0 pytest-timeout==2.4.0
+
+# 3. Тяжелый шаблон (для ML-задач, DVC и работы с S3)
+.python_heavy:
+  extends: .python_base
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends git bash
+    - mkdir -p data
+    - chmod 755 ./env_dvc.sh
+    - pip install -r requirements.txt
+    - git config --global --add safe.directory $CI_PROJECT_DIR
+    - source ./env_dvc.sh
+
+# ==========================================
+# СТЕЙДЖ: CHECK
+# ==========================================
 
 linting:
   stage: check
-  extends: .python
+  extends: .python_light
   script:
     - ruff check .
   rules:
@@ -34,44 +52,46 @@ linting:
 
 formatter:
   stage: check
-  extends: .python
+  extends: .python_light
   script:
     - ruff format --check .
   rules:
     - if: $CI_PIPELINE_SOURCE != "trigger"
 
+# ==========================================
+# СТЕЙДЖ: TEST
+# ==========================================
 
 unit:
   stage: test
-  extends: .python
+  extends: .python_light
   script:
     - python -m pytest -v ./tests/unit --timeout 30
   rules:
-  - if: $CI_PIPELINE_SOURCE != "trigger"
+    - if: $CI_PIPELINE_SOURCE != "trigger"
 
 integration:
   stage: test
-  extends: .python
+  extends: .python_heavy # Для интеграционных тестов часто нужна база данных / ML / DVC
   script:
     - python -m pytest -v ./tests/integration --timeout 45
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-      when: on_success
 
+# ==========================================
+# СТЕЙДЖ: EVAL (Данные и Валидация)
+# ==========================================
 
 load_data:
   stage: eval
-  extends: .python
+  extends: .python_heavy
   variables:
     DATA_PATH: $DATA_DIR/prepared.parquet
     DVC_DATA_PATH: $DATA_DIR/prepared.parquet.dvc
   script:
-    # 1. Скачиваем данные
     - python -m ml.data --url $DATA_URL
-    # 2. Фиксируем и отслеживаем данные
     - dvc add $DATA_PATH
     - dvc push
-    # 3. Сохраняем пути до данных - для следующей джобы 
     - echo "DATA_PATH=$DATA_PATH" > ./load.env
     - echo "DVC_DATA_PATH=$DVC_DATA_PATH" >> ./load.env
   artifacts:
@@ -83,11 +103,10 @@ load_data:
     expire_in: 30 min
   rules:
     - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
-      when: on_success
 
 check_data:
   stage: eval
-  extends: .python
+  extends: .python_heavy
   variables:
     REFERENCE_DATA: $DATA_DIR/golden_dataset.parquet
   needs:
@@ -99,12 +118,14 @@ check_data:
     - python -m validation.main --current_data "$DATA_PATH" --reference_data "$REFERENCE_DATA"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
-      when: on_success
 
+# ==========================================
+# СТЕЙДЖ: TRAIN
+# ==========================================
 
 training:
   stage: train
-  extends: .python
+  extends: .python_heavy
   variables:
     MESSAGE: "from CI/CD pipeline - $CI_PIPELINE_ID"
   needs:
@@ -117,8 +138,7 @@ training:
     - python -m ml.train --data "$DATA_PATH" --alias "prod" --message "$MESSAGE"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
-      when: on_success
-
+    
 
 # building:
 #   stage: build
