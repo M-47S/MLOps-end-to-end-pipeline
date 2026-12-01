@@ -45,7 +45,7 @@ unit:
   stage: test
   extends: .python
   script:
-    - python -m pytest -v ./tests/unit
+    - python -m pytest -v ./tests/unit --timeout 30
   rules:
   - if: $CI_PIPELINE_SOURCE != "trigger"
 
@@ -53,7 +53,7 @@ integration:
   stage: test
   extends: .python
   script:
-    - python -m pytest -v ./tests/integration
+    - python -m pytest -v ./tests/integration --timeout 45
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       when: on_success
