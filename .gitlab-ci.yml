@@ -64,7 +64,7 @@ formatter:
 
 unit:
   stage: test
-  extends: .python_light
+  extends: .python_heavy
   script:
     - python -m pytest -v ./tests/unit --timeout 30
   rules:
@@ -138,7 +138,7 @@ training:
     - python -m ml.train --data "$DATA_PATH" --alias "prod" --message "$MESSAGE"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
-    
+
 
 # building:
 #   stage: build
