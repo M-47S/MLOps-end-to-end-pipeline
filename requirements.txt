@@ -14,7 +14,7 @@ evidently==0.7.23
 dvc[s3]==3.67.1
 python-gitlab==8.6.0
 httpx2==2.16.0
-
+aibotocore==3.4.0
 # --- Tests ---
 pytest==9.2.0
 pytest-timeout==2.4.0
@@ -24,4 +24,4 @@ ruff==0.17.3
 multipledispatch==1.0.0
 multidict==7.2.1
 multipart==2.0.1
-boto3==1.43.124
+boto3==1.42.84
