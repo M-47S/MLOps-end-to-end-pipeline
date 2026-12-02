@@ -24,3 +24,4 @@ ruff==0.17.3
 multipledispatch==1.0.0
 multidict==7.2.1
 multipart==2.0.1
+boto3==1.43.124
