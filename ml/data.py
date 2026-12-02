@@ -11,7 +11,7 @@ parser.add_argument(
     "--url",
     type=str,
     required=True,
-    help="Обязательный параметр, который содержит в себе эндпоинт, возвращающий данные(.parquet)",
+    help="Обязательный параметр, который содержит в себе эндпоинт, возвращающий данные",
 )
 
 # Фиксированные пути для DVC
@@ -28,14 +28,22 @@ def _get_raw_data_from_url(url: str) -> None:
     if not isinstance(url, str):
         url = str(url)
 
+    # ВАЖНО: убираем пробелы и символы \r в конце URL (частая причина 404)
+    url = url.strip()
+
     response = httpx.get(url, follow_redirects=True, timeout=30.0)
     response.raise_for_status()
 
-    content_type = response.headers.get("content-type", "")
+    content_type = response.headers.get("content-type", "").lower()
+    url_lower = url.lower()
 
-    if "json" in content_type:
+    # ВАЖНО: умное определение формата (поддержка CSV, JSON, Parquet)
+    if url_lower.endswith(".csv") or "csv" in content_type:
+        df = pd.read_csv(io.BytesIO(response.content))
+    elif "json" in content_type or url_lower.endswith(".json"):
         df = pd.DataFrame(response.json())
     else:
+        # По умолчанию пробуем parquet
         df = pd.read_parquet(io.BytesIO(response.content))
 
     RAW_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -68,10 +76,10 @@ if __name__ == "__main__":
     url = parser.parse_args().url
 
     if url is None:
-        raise ValueError("The “URL” must be passed!")
+        raise ValueError("The 'URL' must be passed!")
 
     _get_raw_data_from_url(url)
 
     _prepare_and_unload_data()
 
-    print(f"Data from “{url}” were prepared and saved!")
+    print(f"Data from '{url}' were prepared and saved!")

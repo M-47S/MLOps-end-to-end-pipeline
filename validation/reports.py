@@ -5,9 +5,10 @@ from evidently.metrics import (
     DatasetCorrelations,
     DatasetMissingValueCount,
     DuplicatedRowCount,
+    MinValue,
 )
 from evidently.presets import DataDriftPreset
-from evidently.tests import eq, lt
+from evidently.tests import eq, gte, lt
 
 from .helpers import _get_definition
 
@@ -37,6 +38,7 @@ def run_quality(current_data: pd.DataFrame | Dataset) -> Report:
                 share_tests=[lt(0.01)]
             ),  # Менее 1% полных дубликатов строк
             DatasetCorrelations(),  # Константные признаки дадут NaN в корреляции
+            MinValue(column="target", tests=[gte(0)]),  # <--- вот так
         ],
         include_tests=True,
     )
