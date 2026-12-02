@@ -63,14 +63,16 @@ def update_alias(registry_name: str, alias: STAGE, version: str | int):
     if alias == "prod":
         try:
             prod_version = CLIENT.get_model_version_by_alias(
-                name=registry_name,
-                alias="prod"
+                name=registry_name, alias="prod"
             )
         except MlflowException as e:
             # Ловим оба возможных кода ошибки, если алиаса еще нет
-            if e.error_code not in ("RESOURCE_DOES_NOT_EXIST", "INVALID_PARAMETER_VALUE"):
+            if e.error_code not in (
+                "RESOURCE_DOES_NOT_EXIST",
+                "INVALID_PARAMETER_VALUE",
+            ):
                 raise
-            
+
             prod_version = None
 
         if (prod_version is not None) and (str(prod_version.version) != version_str):
