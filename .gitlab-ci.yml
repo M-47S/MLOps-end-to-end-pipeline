@@ -90,7 +90,7 @@ load_data:
     DVC_DATA_PATH: $DATA_DIR/prepared.parquet.dvc
   script:
     - python -m ml.data --url $DATA_URL
-    - dvc add $DATA_PATH
+    - dvc commit "$DATA_PATH
     - dvc push
     - echo "DATA_PATH=$DATA_PATH" > ./load.env
     - echo "DVC_DATA_PATH=$DVC_DATA_PATH" >> ./load.env
