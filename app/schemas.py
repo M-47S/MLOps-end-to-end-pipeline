@@ -1,7 +1,7 @@
 from typing import Any, Protocol
 
 from numpy import ndarray
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel
 
 
 class ModelLike(Protocol):
@@ -17,7 +17,7 @@ class PredictResponse(BaseModel):
 
 
 class TriggerRequest(BaseModel):
-    data_url: HttpUrl
+    data_url: str
 
 
 class TriggerResponse(BaseModel):

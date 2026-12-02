@@ -29,9 +29,8 @@ variables:
 
 # 3. Тяжелый шаблон (для ML-задач, DVC и работы с S3)
 .python_heavy:
-  extends: .python_base
+  image: python:3.13
   before_script:
-    - apt-get update && apt-get install -y --no-install-recommends git bash
     - mkdir -p data
     - chmod 755 ./env_dvc.sh
     - pip install -r requirements.txt
