@@ -1,12 +1,12 @@
 schema: '2.0'
 stages:
   prepare_data:
-    cmd: python -m ML.data --url http://localhost:8000/data
+    cmd: python3.13 -m ml.data --url http://localhost:8000/data
     deps:
-    - path: ML/data.py
+    - path: ml/data.py
       hash: md5
-      md5: cc152c41a970f3f3e025211f6540c9bb
-      size: 2247
+      md5: 67fede0a0fc8f5cb58699e44455c6c65
+      size: 2090
     params:
       params.yaml:
         data.url: http://localhost:8000/data
@@ -20,14 +20,14 @@ stages:
       md5: 7a065eb29e71f3738399581f1d04cd4f
       size: 1884
   train_model:
-    cmd: python -m ML.train --data data/prepared.parquet --message "from dvc 
+    cmd: python3.13 -m ml.train --data data/prepared.parquet --message "from dvc
       pipeline"
     deps:
-    - path: ML/train.py
-      hash: md5
-      md5: 8348bb26840ab7f0fa1184b3b19ed422
-      size: 4597
     - path: data/prepared.parquet
       hash: md5
       md5: 0fd981e5db0172cee19c22f5846db683
       size: 1880
+    - path: ml/train.py
+      hash: md5
+      md5: 93652000c9b3ddb218c29511272cd32a
+      size: 4033
