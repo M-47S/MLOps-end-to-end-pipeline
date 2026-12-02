@@ -79,19 +79,34 @@ integration:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 # ==========================================
-# СТЕЙДЖ: EVAL (Данные и Валидация)
+# СТЕЙДЖ: EVAL (Загрузка + Валидация)
 # ==========================================
 
-load_data:
+prepare_and_validate:
   stage: eval
   extends: .python_heavy
   variables:
     DATA_PATH: $DATA_DIR/prepared.parquet
     DVC_DATA_PATH: $DATA_DIR/prepared.parquet.dvc
+    REFERENCE_DATA: $DATA_DIR/golden_dataset.parquet
   script:
-    - python -m ml.data --url $DATA_URL
-    - dvc commit "$DATA_PATH"
+    # 1. Скачиваем новые данные
+    - python -m ml.data --url "$DATA_URL"
+    
+    # 2. Фиксируем изменения в DVC (обновляем .dvc файл)
+    - dvc commit -f "$DATA_PATH"
+    
+    # 3. Скачиваем эталон для Evidently
+    - dvc pull "$REFERENCE_DATA.dvc"
+    
+    # 4. Запускаем проверку качества (Data Quality Gate)
+    # Если упадет, джоба остановится, и плохие данные НЕ уйдут в S3
+    - python -m validation.main --current_data "$DATA_PATH" --reference_data "$REFERENCE_DATA"
+    
+    # 5. Если проверка прошла успешно, отправляем новые данные в S3
     - dvc push
+    
+    # 6. Сохраняем пути для следующей джобы
     - echo "DATA_PATH=$DATA_PATH" > ./load.env
     - echo "DVC_DATA_PATH=$DVC_DATA_PATH" >> ./load.env
   artifacts:
@@ -101,21 +116,6 @@ load_data:
     reports:
       dotenv: ./load.env
     expire_in: 30 min
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
-
-check_data:
-  stage: eval
-  extends: .python_heavy
-  variables:
-    REFERENCE_DATA: $DATA_DIR/golden_dataset.parquet
-  needs:
-    - job: load_data
-      artifacts: true
-  script:
-    - dvc pull "$REFERENCE_DATA.dvc"
-    - dvc pull "$DVC_DATA_PATH"
-    - python -m validation.main --current_data "$DATA_PATH" --reference_data "$REFERENCE_DATA"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
 
@@ -129,16 +129,16 @@ training:
   variables:
     MESSAGE: "from CI/CD pipeline - $CI_PIPELINE_ID"
   needs:
-    - job: load_data
+    - job: prepare_and_validate
       artifacts: true
-    - job: check_data
-      artifacts: false
   script:
+    # 1. Скачиваем подготовленные данные (тянем из S3 по .dvc файлу)
     - dvc pull "$DVC_DATA_PATH"
+    
+    # 2. Обучаем модель
     - python -m ml.train --data "$DATA_PATH" --alias "prod" --message "$MESSAGE"
   rules:
     - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
-
 
 # building:
 #   stage: build
