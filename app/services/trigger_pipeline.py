@@ -23,7 +23,7 @@ class TriggerPipeline:
 
     def start_trigger(self, data_url: str, ref: str = "main") -> ProjectPipeline:
         pipeline: ProjectPipeline = self.project.trigger_pipeline(
-            ref=ref, token=self.trigger_token, variables={"DATA_URL": data_url}
+            ref=ref, token=self.trigger_token, variables={"DATA_URL_B64": data_url}
         )
 
         if not (self.logger is None):

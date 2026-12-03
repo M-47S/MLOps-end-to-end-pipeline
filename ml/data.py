@@ -1,3 +1,4 @@
+import base64
 import io
 from argparse import ArgumentParser
 from pathlib import Path
@@ -8,7 +9,7 @@ import pandas as pd
 # Объявление аргументов
 parser = ArgumentParser(description=f"Аргументы для {Path(__file__).name}")
 parser.add_argument(
-    "--url",
+    "--urlb64",
     type=str,
     required=True,
     help="Обязательный параметр, который содержит в себе эндпоинт, возвращающий данные",
@@ -73,7 +74,8 @@ def _prepare_and_unload_data(target_col: str = "target"):
 
 
 if __name__ == "__main__":
-    url = parser.parse_args().url
+    urlb64 = parser.parse_args().urlb64
+    url = base64.b64decode(urlb64).decode("utf-8")
 
     if url is None:
         raise ValueError("The 'URL' must be passed!")

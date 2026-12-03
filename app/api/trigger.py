@@ -1,3 +1,4 @@
+import base64
 import logging
 from collections.abc import Callable
 from typing import Annotated
@@ -24,12 +25,14 @@ async def trigger(
     Мгновенно возвращает 202 Accepted и запускает задачу в фоне.
     """
     url = request.data_url
+    url_b64 = base64.b64encode(url.encode("utf-8")).decode("utf-8")
+
     try:
         resp = httpx.get(url, timeout=10.0)  # noqa: ASYNC210
         logger.info(f"DEBUG_TRIGGER: Status={resp.status_code} | URL={url[:100]}...")
     except Exception as e:  # noqa: BLE001
         logger.error(f"DEBUG_TRIGGER_ERROR: {e} | URL={url[:100]}...")
 
-    background_tasks.add_task(trigger, str(request.data_url), "develop")
+    background_tasks.add_task(trigger, url_b64, "develop")
 
     return TriggerResponse(status="ok", message="Pipeline has been launched")
