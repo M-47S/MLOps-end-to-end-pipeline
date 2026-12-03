@@ -8,6 +8,11 @@ from .config import GITLAB_CONFIG, MLFLOW_CONFIG
 from .services.model_manager import ModelManager
 from .services.trigger_pipeline import TriggerPipeline
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+
 logger = logging.getLogger(__name__)
 
 
