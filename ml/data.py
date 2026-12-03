@@ -32,9 +32,15 @@ def _get_raw_data_from_url(url: str) -> None:
     print(f"DEBUG_CI: URL length = {len(url)}")
     print(f"DEBUG_CI: URL = {url}")
     
+    headers = {
+        "User-Agent": "curl/7.68.0",
+        "Accept": "*/*",
+        "Accept-Encoding": "identity", 
+    }
+    
     url = url.strip()
 
-    response = requests.head(url, timeout=30.0)
+    response = requests.head(url, headers=headers, timeout=30.0)
     response.raise_for_status()
 
     content_type = response.headers.get("content-type", "").lower()
