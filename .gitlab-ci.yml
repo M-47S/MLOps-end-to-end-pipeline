@@ -30,13 +30,20 @@ variables:
 # 3. Тяжелый шаблон (для ML-задач, DVC и работы с S3)
 .python_heavy:
   image: python:3.13
+  # ДОБАВЛЯЕМ БЛОК КЭШИРОВАНИЯ
+  cache:
+    key:
+      files:
+        - requirements.txt  # Если requirements.txt меняется, кэш сбрасывается
+    paths:
+      - .cache/pip
   before_script:
+    - export PIP_CACHE_DIR=.cache/pip  # Говорим pip складывать кэш сюда
     - mkdir -p data
     - chmod 755 ./env_dvc.sh
     - pip install -r requirements.txt
     - git config --global --add safe.directory $CI_PROJECT_DIR
     - source ./env_dvc.sh
-
 # ==========================================
 # СТЕЙДЖ: CHECK
 # ==========================================
