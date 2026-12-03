@@ -7,7 +7,7 @@ stages:
   - deploy
 
 variables:
-  DATA_URL: "None"
+  DATA_URL_B64: "None"
   DATA_DIR: ./data
 
 # ==========================================
@@ -95,7 +95,7 @@ prepare_and_validate:
     DATA_PATH: $DATA_DIR/prepared.parquet
     REFERENCE_DATA: $DATA_DIR/golden_dataset.parquet
   script:
-    - python -m ml.data --url "$DATA_URL"
+    - python -m ml.data --urlb64 "$DATA_URL_B64"
     - dvc commit -f "$DATA_PATH"
     - dvc pull "$REFERENCE_DATA.dvc"
     - python -m validation.main --current_data "$DATA_PATH" --reference_data "$REFERENCE_DATA"
@@ -110,7 +110,7 @@ prepare_and_validate:
       dotenv: ./load.env
     expire_in: 30 min
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
+    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL_B64 != "None"'
 # ==========================================
 # СТЕЙДЖ: TRAIN
 # ==========================================
@@ -128,7 +128,7 @@ training:
     - dvc pull "$DATA_PATH" 
     - python -m ml.train --data "$DATA_PATH" --alias "prod" --message "$MESSAGE"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL != "None"'
+    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL_B64 != "None"'
 
 # building:
 #   stage: build
