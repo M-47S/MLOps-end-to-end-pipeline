@@ -95,6 +95,15 @@ prepare_and_validate:
     DATA_PATH: $DATA_DIR/prepared.parquet
     REFERENCE_DATA: $DATA_DIR/golden_dataset.parquet
   script:
+      # Декодируем Base64 в обычную ссылку прямо в shell
+    - export REAL_URL=$(python -c "import base64, os; print(base64.b64decode(os.environ['DATA_URL_B64']).decode('utf-8'))")
+    
+    # Проверяем через curl (только заголовки, без скачивания тела)
+    - echo "--- CURL CHECK ---"
+    - curl -s -o /dev/null -w "HTTP_CODE=%{http_code}\n" "$REAL_URL"
+    - echo "------------------"
+
+    # Запускаем наш скрипт
     - python -m ml.data --urlb64 "$DATA_URL_B64"
     - dvc commit -f "$DATA_PATH"
     - dvc pull "$REFERENCE_DATA.dvc"
