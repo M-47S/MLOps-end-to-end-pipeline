@@ -29,10 +29,12 @@ def _get_raw_data_from_url(url: str) -> None:
     if not isinstance(url, str):
         url = str(url)
 
-    # ВАЖНО: убираем пробелы и символы \r в конце URL (частая причина 404)
+    print(f"DEBUG_CI: URL length = {len(url)}")
+    print(f"DEBUG_CI: URL = {url}")
+    
     url = url.strip()
 
-    response = httpx.get(url, follow_redirects=True, timeout=30.0, trust_env=False)
+    response = httpx.get(url, follow_redirects=True, timeout=30.0)
     response.raise_for_status()
 
     content_type = response.headers.get("content-type", "").lower()
