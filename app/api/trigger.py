@@ -2,7 +2,7 @@ import logging
 from collections.abc import Callable
 from typing import Annotated
 
-import httpx2
+import httpx
 from fastapi import APIRouter, BackgroundTasks, Depends, status
 
 from ..dependecies import get_trigger
@@ -25,7 +25,7 @@ async def trigger(
     """
     url = request.data_url
     try:
-        resp = httpx2.get(url, timeout=10.0)
+        resp = httpx.get(url, timeout=10.0)
         logger.info(f"DEBUG_TRIGGER: Status={resp.status_code} | URL={url[:100]}...")
     except Exception as e:  # noqa: BLE001
         logger.error(f"DEBUG_TRIGGER_ERROR: {e} | URL={url[:100]}...")
