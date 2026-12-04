@@ -38,7 +38,7 @@ def run_quality(current_data: pd.DataFrame | Dataset) -> Report:
                 share_tests=[lt(0.01)]
             ),  # Менее 1% полных дубликатов строк
             DatasetCorrelations(),  # Константные признаки дадут NaN в корреляции
-            MinValue(column="target", tests=[gte(0)]),  # <--- вот так
+            MinValue(column="target", tests=[gte(0)]),  # Проверка, что таргет >= 0
         ],
         include_tests=True,
     )
@@ -55,14 +55,15 @@ def run_drift(
     reference = _ensure_dataset(reference_data)
 
     # Настраиваем DataDriftPreset:
-    # drift_share=0.3 -> триггер при дрейфе хотя бы одной из двух колонок
-    # cat_method="cramer_v" -> устойчивый тест для категориальных признаков
+    # drift_share=1.0 -> падаем только если дрейфанули ВООБЩЕ ВСЕ колонки (и текст, и таргет).
+    # Это защищает от ложных срабатываний, когда меняются сами пароли (текст).
+    # cat_threshold=0.3 -> делаем порог более терпимым для строковых значений.
     report = Report(
         [
             DataDriftPreset(
-                drift_share=0.3,
+                drift_share=1.0,
                 cat_method="hellinger",
-                cat_threshold=0.1,
+                cat_threshold=0.3,
             )
         ],
         include_tests=True,

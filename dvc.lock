@@ -5,16 +5,16 @@ stages:
     deps:
     - path: ml/data.py
       hash: md5
-      md5: b95ad238f62f79cc34fa1c2825416e7f
-      size: 2651
+      md5: 8e91dee3b87f421a588c41fdb58b5365
+      size: 3863
     params:
       params.yaml:
         data.url: http://localhost:8000/data
     outs:
     - path: data/prepared.parquet
       hash: md5
-      md5: bd35c1d0890172d6d84fef082c684906
-      size: 12330
+      md5: 492facbf1b99d6bb049ce3a13d1155ec
+      size: 10337
   train_model:
     cmd: python3.13 -m ml.train --data data/prepared.parquet --message "from dvc
       pipeline"

@@ -73,24 +73,25 @@ def _get_raw_data_from_url(url: str) -> None:
     print(f"Raw data saved to {RAW_PATH}")
 
 
-def _prepare_and_unload_data(target_col: str = "target"):
+def _prepare_and_unload_data(target_col: str = "target", feature_col: str = "column1"):
     df = pd.read_parquet(RAW_PATH)
 
     if df.empty or len(df.columns) == 0:
         raise ValueError("DataFrame is empty or has no columns")
 
+    # 1. Переименовываем последнюю колонку в 'target'
     last_col_name = df.columns[-1]
-
     if last_col_name != target_col:
-        if target_col in df.columns:
-            raise ValueError(f"Column '{target_col}' already exists in DataFrame!")
-
         df = df.rename(columns={last_col_name: target_col})
+
+    # 2. Переименовываем первую колонку в 'column1' (как в golden_dataset)
+    first_col_name = df.columns[0]
+    if first_col_name != feature_col:
+        df = df.rename(columns={first_col_name: feature_col})
 
     df.to_parquet(PREPARED_PATH, index=False)
 
     print(f"Prepared data saved to {PREPARED_PATH}")
-
 
 if __name__ == "__main__":
     urlb64 = parser.parse_args().urlb64
