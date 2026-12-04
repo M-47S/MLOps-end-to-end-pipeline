@@ -20,26 +20,24 @@ def load_and_save_data(urlb64: str, trigger_func: Callable):
     try:
         # 1. Скачиваем и подготавливаем данные
         subprocess.run(["python", "-m", "ml.data", "--urlb64", urlb64], check=True)
-
+        
         # 2. Фиксируем в DVC
         subprocess.run(["dvc", "commit", "-f", str(PREPARED_PATH)], check=True)
-
+        
         # 3. Пушим в S3
         subprocess.run(["dvc", "push"], check=True)
-
+        
         # 4. Читаем обновленный dvc.lock
         with open("dvc.lock", "r") as f:
             dvc_lock_content = f.read()
-        dvc_lock_b64 = base64.b64encode(dvc_lock_content.encode("utf-8")).decode(
-            "utf-8"
-        )
-
-        # 5. Триггерим пайплайн (ОБЯЗАТЕЛЬНО str(PREPARED_PATH))
-        trigger_func(str(PREPARED_PATH), "develop", dvc_lock_b64)
-
+        dvc_lock_b64 = base64.b64encode(dvc_lock_content.encode("utf-8")).decode("utf-8")
+        
+        # 5. Триггерим пайплайн (ИСПОЛЬЗУЕМ ОТНОСИТЕЛЬНЫЙ ПУТЬ!)
+        relative_path = "data/prepared.parquet"
+        trigger_func(relative_path, "develop", dvc_lock_b64)
+        
     except subprocess.CalledProcessError as e:
         logger.error(f"Ошибка при выполнении команды: {e}")
-
 
 @ROUTER.post("/", response_model=TriggerResponse, status_code=status.HTTP_202_ACCEPTED)
 async def trigger(
