@@ -3,8 +3,8 @@ import io
 from argparse import ArgumentParser
 from pathlib import Path
 
-import requests
 import pandas as pd
+import requests
 
 # Объявление аргументов
 parser = ArgumentParser(description=f"Аргументы для {Path(__file__).name}")
@@ -31,34 +31,32 @@ def _get_raw_data_from_url(url: str) -> None:
 
     print(f"DEBUG_CI: URL length = {len(url)}")
     print(f"DEBUG_CI: URL = {url}")
-    
+
     headers = {
         "User-Agent": "curl/7.68.0",
         "Accept": "*/*",
-        "Accept-Encoding": "identity", 
+        "Accept-Encoding": "identity",
     }
-    
+
     url = url.strip()
 
-    response = requests.head(url, headers=headers, timeout=30.0)
+    # ИСПОЛЬЗУЕМ GET, А НЕ HEAD!
+    response = requests.get(url, headers=headers, timeout=30.0)
     response.raise_for_status()
 
     content_type = response.headers.get("content-type", "").lower()
     url_lower = url.lower()
 
-    # ВАЖНО: умное определение формата (поддержка CSV, JSON, Parquet)
+    # Дальше без изменений
     if url_lower.endswith(".csv") or "csv" in content_type:
         df = pd.read_csv(io.BytesIO(response.content))
     elif "json" in content_type or url_lower.endswith(".json"):
         df = pd.DataFrame(response.json())
     else:
-        # По умолчанию пробуем parquet
         df = pd.read_parquet(io.BytesIO(response.content))
 
     RAW_PATH.parent.mkdir(parents=True, exist_ok=True)
-
     df.to_parquet(RAW_PATH, index=False)
-
     print(f"Raw data saved to {RAW_PATH}")
 
 
