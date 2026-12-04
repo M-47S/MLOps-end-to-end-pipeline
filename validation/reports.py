@@ -61,6 +61,7 @@ def run_drift(
     report = Report(
         [
             DataDriftPreset(
+                columns=["target"],
                 drift_share=1.0,
                 cat_method="hellinger",
                 cat_threshold=0.3,
