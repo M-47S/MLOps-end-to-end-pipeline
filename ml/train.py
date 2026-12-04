@@ -56,26 +56,26 @@ def train(
     """
     X_train, X_test, y_train, y_test = split_data(data)
 
-    param_grid = {
-        "clf__alpha": [0.1, 1.0, 10.0],
-        "vect__ngram_range": [(1, 2), (1, 3)],
-        "tfidf__use_idf": [True, False],
-    }
+    # param_grid = {
+    #     "clf__alpha": [0.1, 1.0, 10.0],
+    #     "vect__ngram_range": [(1, 2), (1, 3)],
+    #     "tfidf__use_idf": [True, False],
+    # }
 
-    search = GridSearchCV(
-        estimator=model,
-        param_grid=param_grid,
-        scoring="neg_mean_squared_error",
-        cv=4,
-        verbose=False,
-    )
+    # search = GridSearchCV(
+    #     estimator=model,
+    #     param_grid=param_grid,
+    #     scoring="neg_mean_squared_error",
+    #     cv=4,
+    #     verbose=False,
+    # )
 
     with start_run(experiment_id=experiment_id) as run:
         run_id = run.info.run_id
 
-        search.fit(X=X_train, y=y_train)
+        model.fit(X=X_train, y=y_train)
 
-        model: BaseEstimator = search.best_estimator_
+        # model: BaseEstimator = search.best_estimator_
 
         y_ = model.predict(X_test)
 
@@ -86,7 +86,7 @@ def train(
         }
 
         log_pipeline_params(
-            model=model, run_id=run_id, tuned_params=search.best_params_
+            model=model, run_id=run_id, tuned_params=model.get_params(False)
         )
         log_metrics(metrics)
 

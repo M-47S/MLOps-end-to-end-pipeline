@@ -41,6 +41,7 @@ variables:
     - export PIP_CACHE_DIR=.cache/pip  # Говорим pip складывать кэш сюда
     - mkdir -p data
     - chmod 755 ./env_dvc.sh
+    - pip install -r requirements-ml.txt 
     - pip install -r requirements.txt
     - git config --global --add safe.directory $CI_PROJECT_DIR
     - source ./env_dvc.sh
