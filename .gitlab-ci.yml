@@ -99,7 +99,7 @@ validate:
     - echo "$DVC_LOCK_B64" | base64 -d > dvc.lock
     
     # 2. Теперь dvc pull знает, какой именно файл искать в S3
-    - dvc pull
+    - dvc pull --force
     - dvc pull "$REFERENCE_DATA.dvc"
     
     # 3. Запускаем проверку
