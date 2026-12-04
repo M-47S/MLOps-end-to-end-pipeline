@@ -15,20 +15,22 @@ class TriggerPipeline:
 
     def __get_project(self, project_id: str | int):
         project: Project = self.gitlab.projects.get(project_id)
-
         if not (self.logger is None):
             self.logger.info(f"✅ Проект успешно загружен. ID: {project.id}")
-
         return project
 
-    def start_trigger(self, data_url: str, ref: str = "main") -> ProjectPipeline:
+    def start_trigger(
+        self, data_path: str, ref: str, dvc_lock_b64: str
+    ) -> ProjectPipeline:
         pipeline: ProjectPipeline = self.project.trigger_pipeline(
-            ref=ref, token=self.trigger_token, variables={"DATA_URL_B64": data_url}
+            ref=ref,
+            token=self.trigger_token,
+            variables={"DATA_PATH": data_path, "DVC_LOCK_B64": dvc_lock_b64},
         )
 
         if not (self.logger is None):
             self.logger.info(
-                f"✅ Пайплайн успешно запущен. ID: {pipeline.id}, URL: {data_url}"
+                f"✅ Пайплайн успешно запущен. ID: {pipeline.id}, Path: {data_path}"
             )
 
         return pipeline
@@ -37,7 +39,5 @@ class TriggerPipeline:
     def get_gitlab(config: dict) -> Gitlab:
         gl_url = config["URL"]
         gl_token = config["TOKEN"]
-
         gitlab = Gitlab(url=gl_url, private_token=gl_token)
-
         return gitlab

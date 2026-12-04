@@ -7,7 +7,8 @@ stages:
   - deploy
 
 variables:
-  DATA_URL_B64: "None"
+  # $DATA_DIR/prepared.parquet
+  DATA_PATH: "None"
   DATA_DIR: ./data
 
 # ==========================================
@@ -85,44 +86,37 @@ integration:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
 
 # ==========================================
-# СТЕЙДЖ: EVAL (Загрузка + Валидация)
+# СТЕЙДЖ: EVAL (Валидация)
 # ==========================================
 
-prepare_and_validate:
+validate:
   stage: eval
   extends: .python_heavy
   variables:
-    DATA_PATH: $DATA_DIR/prepared.parquet
     REFERENCE_DATA: $DATA_DIR/golden_dataset.parquet
   script:
-      # Декодируем Base64 в обычную ссылку прямо в shell
-    - export REAL_URL=$(python -c "import base64, os; print(base64.b64decode(os.environ['DATA_URL_B64']).decode('utf-8'))")
+    # 1. Восстанавливаем актуальный dvc.lock, который прислал FastAPI
+    - echo "$DVC_LOCK_B64" | base64 -d > dvc.lock
     
-    # Проверяем через curl (только заголовки, без скачивания тела)
-    - echo "--- WITH PROXY ---"
-    - curl -s -o /dev/null -w "HTTP_CODE=%{http_code}\n" "$REAL_URL"
-    
-    # 3. Проверяем БЕЗ прокси (игнорируем окружение)
-    - echo "--- WITHOUT PROXY ---"
-    - curl -s -o /dev/null -w "HTTP_CODE=%{http_code}\n" --noproxy "*" "$REAL_URL"
-
-    # Запускаем наш скрипт
-    - python -m ml.data --urlb64 "$DATA_URL_B64"
-    - dvc commit -f "$DATA_PATH"
+    # 2. Теперь dvc pull знает, какой именно файл искать в S3
+    - dvc pull
     - dvc pull "$REFERENCE_DATA.dvc"
+    
+    # 3. Запускаем проверку
     - python -m validation.main --current_data "$DATA_PATH" --reference_data "$REFERENCE_DATA"
-    - dvc push
+    
+    # 4. Сохраняем пути
     - echo "DATA_PATH=$DATA_PATH" > ./load.env
   artifacts:
     name: "data-for-training-$CI_PIPELINE_ID"
     paths:
       - dvc.lock          
-      - dvc.yaml        
     reports:
       dotenv: ./load.env
     expire_in: 30 min
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL_B64 != "None"'
+    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_PATH != "None"'
+
 # ==========================================
 # СТЕЙДЖ: TRAIN
 # ==========================================
@@ -133,14 +127,14 @@ training:
   variables:
     MESSAGE: "from CI/CD pipeline - $CI_PIPELINE_ID"
   needs:
-    - job: prepare_and_validate
+    - job: validate          # <--- Исправлено имя джобы (было prepare_and_validate)
       artifacts: true
   script:
-    # Скачиваем данные по пути, который DVC понимает из dvc.lock
+    # Скачиваем данные, используя dvc.lock из артефактов
     - dvc pull "$DATA_PATH" 
     - python -m ml.train --data "$DATA_PATH" --alias "prod" --message "$MESSAGE"
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_URL_B64 != "None"'
+    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_PATH != "None"'
 
 # building:
 #   stage: build

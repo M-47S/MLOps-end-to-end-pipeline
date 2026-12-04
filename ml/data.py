@@ -40,14 +40,12 @@ def _get_raw_data_from_url(url: str) -> None:
 
     url = url.strip()
 
-    # ИСПОЛЬЗУЕМ GET, А НЕ HEAD!
     response = requests.get(url, headers=headers, timeout=30.0)
     response.raise_for_status()
 
     content_type = response.headers.get("content-type", "").lower()
     url_lower = url.lower()
 
-    # Дальше без изменений
     if url_lower.endswith(".csv") or "csv" in content_type:
         df = pd.read_csv(io.BytesIO(response.content))
     elif "json" in content_type or url_lower.endswith(".json"):
