@@ -1,4 +1,3 @@
-````markdown
 # 🔐 MLOps: Password Times Prediction
 
 End-to-end MLOps решение для предсказания частоты (времени подбора) паролей. Проект демонстрирует полный цикл Continuous Training (CT): от поступления новых данных до бесшовного обновления ML-модели в продакшене (Zero-Downtime).
