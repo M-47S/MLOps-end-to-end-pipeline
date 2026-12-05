@@ -1,0 +1,159 @@
+stages:
+  - check
+  - test
+  - train
+  - build
+  - deploy
+
+variables:
+  # $DATA_DIR/prepared.parquet
+  DATA_PATH: "None"
+  DATA_DIR: ./data
+
+# ==========================================
+# ШАБЛОНЫ (TEMPLATES)
+# ==========================================
+
+# 1. Базовый шаблон (общий для всех)
+.python_base:
+  image: python:3.13-slim
+  before_script:
+    - pip install --upgrade pip
+
+# 2. Легкий шаблон (только для линтеров и тестов)
+# Не тянет тяжелые ML-библиотеки, работает за секунды
+.python_light:
+  extends: .python_base
+  before_script:
+    - pip install ruff==0.17.3 pytest==9.2.0 pytest-timeout==2.4.0
+
+# 3. Тяжелый шаблон (для ML-задач, DVC и работы с S3)
+.python_heavy:
+  image: docker.io/${DOCKERHUB_USERNAME}/mlops-image:1.0
+  before_script:
+    - mkdir -p data
+    - chmod 755 ./env_dvc.sh
+    - git config --global --add safe.directory $CI_PROJECT_DIR
+    - source ./env_dvc.sh
+
+# ==========================================
+# СТЕЙДЖ: CHECK
+# ==========================================
+
+linting:
+  stage: check
+  extends: .python_light
+  script:
+    - ruff check .
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "trigger"
+
+formatter:
+  stage: check
+  extends: .python_light
+  script:
+    - ruff format --check .
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "trigger"
+
+# ==========================================
+# СТЕЙДЖ: TEST
+# ==========================================
+
+unit:
+  stage: test
+  extends: .python_heavy
+  script:
+    - python -m pytest -v ./tests/unit --timeout 30
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "trigger"
+
+integration:
+  stage: test
+  extends: .python_heavy # Для интеграционных тестов часто нужна база данных / ML / DVC
+  script:
+    - python -m pytest -v ./tests/integration --timeout 45
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+# ==========================================
+# СТЕЙДЖ: EVAL + TRAIN (Объединенная джоба)
+# ==========================================
+
+evaluate_and_train:
+  stage: train  # Оставляем на стейдже train (или можно переименовать стейдж в pipeline)
+  extends: .python_heavy
+  variables:
+    DATA_PATH: "$DATA_DIR/prepared.parquet"
+    REFERENCE_DATA: "$DATA_DIR/golden_dataset.parquet"
+    MESSAGE: "from CI/CD pipeline - $CI_PIPELINE_ID"
+  script:
+    # 1. Восстанавливаем актуальный dvc.lock от FastAPI
+    - echo "$DVC_LOCK_B64" | base64 -d > dvc.lock
+    
+    # 2. Скачиваем данные из S3
+    - dvc pull --force
+    - dvc pull "$REFERENCE_DATA.dvc"
+    
+    # 3. Валидация (Data Quality Gate)
+    # Если Evidently найдет аномалии, скрипт упадет здесь, и обучение не начнется!
+    - python -m validation.main --current_data "$DATA_PATH" --reference_data "$REFERENCE_DATA"
+    
+    # 4. Обучение модели
+    # Выполнится только если шаг 3 прошел успешно
+    - python -m ml.train --data "$DATA_PATH" --alias "prod" --message "$MESSAGE"
+    
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_PATH != "None"'
+
+
+# ==========================================
+# СТЕЙДЖ: BUILD
+# ==========================================
+
+
+build_and_push_image:
+  stage: build
+  image:
+    name: gcr.io/kaniko-project/executor:v1.14.0-debug
+    entrypoint: [""]
+  needs:
+    - job: linting
+      artifacts: false
+  before_script:
+    - ""
+  script:
+    - echo "{\"auths\":{\"https://index.docker.io/v1/\":{\"auth\":\"$(printf "%s:%s" "${DOCKERHUB_USERNAME}" "${DOCKERHUB_TOKEN}" | base64 | tr -d '\n')\"}}}" > /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
+      --destination "${DOCKERHUB_USERNAME}/mlops-image:1.0"
+      --single-snapshot
+      --compressed-caching=false
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "trigger"
+      when: manual
+
+# building:
+#   stage: build
+#   image: .
+#   script: .
+#   rules:
+#     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#       when: manual
+#     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+#       when: on_success
+
+
+# deploying:
+#   stage: deploy
+#   needs: 
+#     # Допуск к деплою только после сборки образа
+#     - job: building
+#       artifacts: false
+#   rules:
+#     # Запуск при коммите в main
+#     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#       when: manual
+#     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+#       when: on_success

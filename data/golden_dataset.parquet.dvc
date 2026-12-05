@@ -1,0 +1,5 @@
+outs:
+- md5: e649a19a68883e7394c02105d9b9e26a
+  size: 12330
+  hash: md5
+  path: golden_dataset.parquet

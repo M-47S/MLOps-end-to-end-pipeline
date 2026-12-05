@@ -1,0 +1,17 @@
+stages:
+  prepare_data:
+    cmd: python3.13 -m ml.data --url ${data.url}
+    deps:
+      - ml/data.py
+    params:
+      - data.url
+    outs:
+      - data/prepared.parquet
+  
+  train_model:
+    cmd: python3.13 -m ml.train --data data/prepared.parquet --message "from dvc pipeline"
+    deps:
+      - ml/train.py
+      - data/prepared.parquet
+      
+
