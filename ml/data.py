@@ -93,6 +93,7 @@ def _prepare_and_unload_data(target_col: str = "target", feature_col: str = "col
 
     print(f"Prepared data saved to {PREPARED_PATH}")
 
+
 if __name__ == "__main__":
     urlb64 = parser.parse_args().urlb64
     url = base64.b64decode(urlb64).decode("utf-8")

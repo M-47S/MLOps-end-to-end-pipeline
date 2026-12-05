@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from mlflow import log_metrics, start_run
 from sklearn.base import BaseEstimator
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
-from sklearn.model_selection import GridSearchCV, train_test_split
+from sklearn.model_selection import train_test_split
 
 from .model import make_pipeline
 from .registry import init_experiment, init_mlflow, log_pipeline_params, register_model

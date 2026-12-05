@@ -29,22 +29,13 @@ variables:
 
 # 3. Тяжелый шаблон (для ML-задач, DVC и работы с S3)
 .python_heavy:
-  image: python:3.13
-  # ДОБАВЛЯЕМ БЛОК КЭШИРОВАНИЯ
-  cache:
-    key:
-      files:
-        - requirements.txt  # Если requirements.txt меняется, кэш сбрасывается
-    paths:
-      - .cache/pip
+  image: registry.gitlab.com/aleksandr-stanovkin-pcp9946/mlops-final-aleksandr-stanovkin-pcp9946/mlops-image:1.0
   before_script:
-    - export PIP_CACHE_DIR=.cache/pip  # Говорим pip складывать кэш сюда
     - mkdir -p data
     - chmod 755 ./env_dvc.sh
-    - pip install -r requirements-ml.txt 
-    - pip install -r requirements.txt
     - git config --global --add safe.directory $CI_PROJECT_DIR
     - source ./env_dvc.sh
+
 # ==========================================
 # СТЕЙДЖ: CHECK
 # ==========================================
@@ -114,6 +105,29 @@ evaluate_and_train:
     
   rules:
     - if: '$CI_PIPELINE_SOURCE == "trigger" && $DATA_PATH != "None"'
+
+
+# ==========================================
+# СТЕЙДЖ: BUILD
+# ==========================================
+
+
+build_and_push_image:
+  stage: build
+  image: docker:24
+  services:
+    - docker:24-dind
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    - docker build -t $CI_REGISTRY_IMAGE:1.0 -t $CI_REGISTRY_IMAGE:latest .
+    - docker push $CI_REGISTRY_IMAGE:1.0
+    - docker push $CI_REGISTRY_IMAGE:latest
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "trigger"
+      when: manual
 
 # building:
 #   stage: build
