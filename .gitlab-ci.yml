@@ -117,6 +117,9 @@ build_and_push_image:
   image:
     name: gcr.io/kaniko-project/executor:v1.14.0-debug
     entrypoint: [""]
+  needs:
+    - job: linting
+      artifacts: false
   before_script:
     - ""
   script:
