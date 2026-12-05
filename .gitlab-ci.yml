@@ -29,7 +29,7 @@ variables:
 
 # 3. Тяжелый шаблон (для ML-задач, DVC и работы с S3)
 .python_heavy:
-  image: registry.gitlab.com/aleksandr-stanovkin-pcp9946/mlops-final-aleksandr-stanovkin-pcp9946/mlops-image:1.0
+  image: docker.io/${DOCKERHUB_USERNAME}/mlops-image:1.0
   before_script:
     - mkdir -p data
     - chmod 755 ./env_dvc.sh
@@ -114,20 +114,19 @@ evaluate_and_train:
 
 build_and_push_image:
   stage: build
-  image: docker:24
-  services:
-    - docker:24-dind
-  variables:
-    DOCKER_TLS_CERTDIR: ""
-  needs:
-    - job: linting
-      artifacts: false
+  image:
+    name: gcr.io/kaniko-project/executor:v1.14.0-debug
+    entrypoint: [""]
   before_script:
-    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - ""
   script:
-    - docker build -t $CI_REGISTRY_IMAGE:1.0 -t $CI_REGISTRY_IMAGE:latest .
-    - docker push $CI_REGISTRY_IMAGE:1.0
-    - docker push $CI_REGISTRY_IMAGE:latest
+    - echo "{\"auths\":{\"https://index.docker.io/v1/\":{\"auth\":\"$(printf "%s:%s" "${DOCKERHUB_USERNAME}" "${DOCKERHUB_TOKEN}" | base64 | tr -d '\n')\"}}}" > /kaniko/.docker/config.json
+    - /kaniko/executor
+      --context "${CI_PROJECT_DIR}"
+      --dockerfile "${CI_PROJECT_DIR}/Dockerfile"
+      --destination "${DOCKERHUB_USERNAME}/mlops-image:1.0"
+      --single-snapshot
+      --compressed-caching=false
   rules:
     - if: $CI_PIPELINE_SOURCE != "trigger"
       when: manual
